@@ -1,0 +1,1 @@
+const kSpace ="\u00A0";

@@ -126,13 +126,7 @@ class _MultipleSelectionWidgetState extends State<MultipleSelectionWidget> {
                     Expanded(
                       child: Text(
                         widget.title,
-                        style: kTheme.textTheme.titleLarge?.copyWith(
-                          color: widget.darkColor,
-                          fontSize: AppDimensions.isWebSize(context)
-                              ? AppDimensions.veryVeryBigText
-                              : AppDimensions.mediumText,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: kTheme.textTheme.titleLarge,
                       ),
                     ),
                     // if (widget.onRefresh != null)
@@ -199,7 +193,7 @@ class _MultipleSelectionWidgetState extends State<MultipleSelectionWidget> {
     return Column(
       children: [
         Padding(
-          padding: EdgeInsets.symmetric(horizontal:AppDimensions.isWebSize(context) ? 20 : 10.0),
+          padding: EdgeInsets.symmetric(horizontal:10.0),
           child: selectAllSection( tempReportList, context,kTheme),
         ),
         Padding(
@@ -239,7 +233,7 @@ class _MultipleSelectionWidgetState extends State<MultipleSelectionWidget> {
                         child: Row(
                           children: [
                             Transform.scale(
-                              scale: AppDimensions.isWebSize(context) ? 1.1 : 0.8,
+                              scale: AppDimensions.isWebSize(context) ? 0.9 : 0.8,
                               child: SizedBox(
                                 height: 25,
                                 width: 25,
@@ -259,13 +253,8 @@ class _MultipleSelectionWidgetState extends State<MultipleSelectionWidget> {
                                  tempReportList[index]["name"] ?? "",
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: kTheme.textTheme.labelMedium?.copyWith(
+                                style: (AppDimensions.isWebSize(context)?kTheme.textTheme.labelSmall:kTheme.textTheme.labelMedium)?.copyWith(
                                   color: widget.darkColor,
-                                  fontSize:
-                                  AppDimensions.isWebSize(context)
-                                      ? AppDimensions.bigText
-                                      : AppDimensions.smallText,
-                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
@@ -310,7 +299,7 @@ class _MultipleSelectionWidgetState extends State<MultipleSelectionWidget> {
       child: Row(
         children: [
           Transform.scale(
-            scale: AppDimensions.isWebSize(context) ? 1.3 : 1,
+            scale: AppDimensions.isWebSize(context) ? 1 : 0.9,
             child: SizedBox(
               height: 25,
               width: 25,
@@ -333,13 +322,7 @@ class _MultipleSelectionWidgetState extends State<MultipleSelectionWidget> {
           Expanded(
             child: Text(
                "Select All",
-             style: kTheme.textTheme.labelMedium?.copyWith(
-               fontSize:
-               AppDimensions.isWebSize(context)
-                   ? AppDimensions.bigText
-                   : AppDimensions.smallText,
-               fontWeight: FontWeight.w700,
-             ),
+             style: kTheme.textTheme.labelMedium,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),

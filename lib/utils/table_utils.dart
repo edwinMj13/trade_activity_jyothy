@@ -7,12 +7,17 @@ class TableUtils {
   }
 
   static bool hasError(List<Map<String, dynamic>> itemList) {
-    print(
-      "HASERROR -- ${itemList.any((element) => element[AddActivityTableFields.errors] == "")}",
-    );
-    return itemList.any(
-      (element) => element[AddActivityTableFields.errors] != "",
-    );
+    final hasError = itemList.any((element) {
+      final error = element[AddActivityTableFields.errors];
+
+      print("Checking error: $error");
+
+      return error != null && error.toString().trim().isNotEmpty;
+    });
+
+    print("HAS ERROR RESULT: $hasError");
+
+    return hasError;
   }
 
   static String validateWholeRow({
@@ -27,11 +32,13 @@ class TableUtils {
       // skip non-data columns
       if (colName == 'actions') continue;
 
-      final String text = _getCellText(colName, map);
+      print("colName -- $colName");
+
+      final dynamic text = _getCellText(colName, map);
 
       final (hasError, message) = TableUtils().hasCellError(
         colName: colName,
-        isEdit: true,
+        // isEdit: true,
         text: text ?? "",
         model: map,
       );
@@ -58,18 +65,24 @@ class TableUtils {
     return numberedErrors.toSet().join('\n');
   }
 
-  static String _getCellText(String colName, Map<String, dynamic> model) {
+  static dynamic _getCellText(String colName, Map<String, dynamic> model) {
     switch (colName) {
       case AddActivityTableFields.col1:
-        return (model[AddActivityTableFields.col1] ?? "0").toString();
+        return (model[AddActivityTableFields.col1] ?? "").toString();
       case AddActivityTableFields.col2:
         return model[AddActivityTableFields.col2] ?? "";
       case AddActivityTableFields.colQ3:
-        return (model[AddActivityTableFields.colQ3] ?? "0").toString();
+        return (model[AddActivityTableFields.colQ3] ?? "").toString();
       case AddActivityTableFields.colU4:
         return model[AddActivityTableFields.colU4] ?? "";
       case AddActivityTableFields.colL5:
         return model[AddActivityTableFields.colL5] ?? "";
+      case AddActivityTableFields.colBr6:
+        return model[AddActivityTableFields.colBr6] ?? "";
+      case AddActivityTableFields.colSp7:
+        return model[AddActivityTableFields.colSp7] ?? "";
+      case AddActivityTableFields.colAW8:
+        return model[AddActivityTableFields.colAW8] ?? false;
       default:
         return '';
     }
@@ -77,9 +90,9 @@ class TableUtils {
 
   (bool, String) hasCellError({
     required String colName,
-    required String text,
+    required dynamic text,
     required Map<String, dynamic> model,
-    required bool isEdit,
+    // required bool isEdit,
   }) {
     // bool hasDecimal(String v) => v.contains('.');
     int? parse(String v) => int.tryParse(v);
@@ -94,11 +107,11 @@ class TableUtils {
     //
     // /// ---------- REQUIRED TEXT FIELDS ----------
     if (colName == AddActivityTableFields.col1) {
-      if (text.isEmpty) return (true, "Popup One cannot be empty");
+      if (text.isEmpty) return (true, "Item Code cannot be empty");
     }
     //
     if (colName == AddActivityTableFields.col2) {
-      if (text.isEmpty) return (true, "Popup Two cannot be empty");
+      if (text.isEmpty) return (true, "Item Description cannot be empty");
     }
     //
     // if (colName == AddActivityTableFields.col3) {
@@ -118,30 +131,48 @@ class TableUtils {
       if (hasDecimal(text)) return (true, "Quantity cannot have decimal");
 
       final oq = parse(text);
-      if ((!isEdit) && (oq == null || oq <= 0))
-        return (true, "Quantity must be greater than 0");
+      if (oq == null || oq <= 0) return (true, "Quantity must be greater than 0");
 
       // if (hasDecimal(q1Text) || hasDecimal(q2Text) || hasDecimal(q3Text)) {
       //   return (true, "Please remove decimal from the Q1, Q2, Q3");
       // }
     }
 
-    // if (colName == AddActivityTableFields.colU4) {
-    //   if (text.isEmpty) return (true, "UAM cannot be empty");
-    //   if (hasDecimal(text)) return (true, "UAM cannot have decimal");
-    //
-    //   final oq = parse(text);
-    //   if ((!isEdit) && (oq == null || oq <= 0)) return (true, "UAM must be greater than 0");
-    //
-    //   // if (hasDecimal(q1Text) || hasDecimal(q2Text) || hasDecimal(q3Text)) {
-    //   //   return (true, "Please remove decimal from the Q1, Q2, Q3");
-    //   // }
-    // }
+    if (colName == AddActivityTableFields.colU4) {
+      if (text.isEmpty) return (true, "UOM cannot be empty");
+      // if (hasDecimal(text)) return (true, "UAM cannot have decimal");
+      //
+      // final oq = parse(text);
+      // if ((!isEdit) && (oq == null || oq <= 0)) return (true, "UAM must be greater than 0");
 
-    if (colName == AddActivityTableFields.colL5) {
-      if (text.isEmpty) return (true, "Delivery Location cannot be empty");
+      // if (hasDecimal(q1Text) || hasDecimal(q2Text) || hasDecimal(q3Text)) {
+      //   return (true, "Please remove decimal from the Q1, Q2, Q3");
+      // }
     }
 
+    if (colName == AddActivityTableFields.colL5) {
+      if (text.isEmpty) return (true, "Depos cannot be empty");
+    }
+
+    if (colName == AddActivityTableFields.colBr6) {
+      if (text.isEmpty) return (true, "Brands cannot be empty");
+    }
+
+    if (colName == AddActivityTableFields.colSp7) {
+      final attachments =
+          model[AddActivityTableFields.speciAttachment] as List?;
+      final hasAttachments = attachments != null && attachments.isNotEmpty;
+      if (text.isEmpty && !hasAttachments) {
+        return (
+          true,
+          "Specification text or at least 1 attachment is required",
+        );
+      }
+    }
+
+    // if (colName == AddActivityTableFields.colAW8) {
+    //   if (text == false) return (true, "Artwork cannot be empty");
+    // }
     //   final q1 = parse(q1Text) ?? 0;
     //   final q2 = parse(q2Text) ?? 0;
     //   final q3 = parse(q3Text) ?? 0;
@@ -506,11 +537,27 @@ class TableUtils {
     // },
     // {
     //   'name': AddActivityTableFields.colL5,
-    //   'label': 'Location',
+    //   'label': 'Depos',
     //   'isClickable': false,
     //   'enableFilter': false,
     //   'inputType': 'num'
     // },
+    {
+      'name': AddActivityTableFields.colBr6,
+      'label': 'Brands*',
+      'icon': Icons.label_important_outlined,
+      'isClickable': false,
+      'enableFilter': false,
+      'inputType': 'text',
+    },
+    {
+      'name': AddActivityTableFields.colSp7,
+      'label': 'Specification*',
+      'icon': Icons.account_tree,
+      'isClickable': false,
+      'enableFilter': false,
+      'inputType': 'text',
+    },
     {
       'name': AddActivityTableFields.actions,
       'label': 'Actions',
@@ -554,17 +601,41 @@ class TableUtils {
     },
     {
       'name': AddActivityTableFields.colL5,
-      'label': 'Location*',
+      'label': 'Depos*',
       'icon': Icons.location_on,
       'isClickable': false,
       'enableFilter': false,
       'inputType': 'num',
     },
     {
+      'name': AddActivityTableFields.colBr6,
+      'label': 'Brands*',
+      'icon': Icons.label_important_outlined,
+      'isClickable': false,
+      'enableFilter': false,
+      'inputType': 'num',
+    },
+    {
+      'name': AddActivityTableFields.colSp7,
+      'label': 'Specification*',
+      'icon': Icons.account_tree,
+      'isClickable': false,
+      'enableFilter': false,
+      'inputType': 'text',
+    },
+    {
       'name': AddActivityTableFields.actions,
       'label': 'Actions',
       'isClickable': true,
       'inputType': 'info',
+    },
+    {
+      'name': AddActivityTableFields.colAW8,
+      'label': 'Art Work Needed*',
+      'icon': Icons.art_track,
+      'isClickable': false,
+      'enableFilter': false,
+      'inputType': 'text',
     },
   ];
 
@@ -576,11 +647,17 @@ class TableUtils {
             AddActivityTableFields.colQ3: "0",
             AddActivityTableFields.colU4: "",
             // AddActivityTableFields.colL5: "",
+            AddActivityTableFields.colBr6: "",
+            AddActivityTableFields.colSp7: "",
+            AddActivityTableFields.speciAttachment: [],
+            AddActivityTableFields.colAW8: "No",
+            AddActivityTableFields.multipleArtworkNeeded: "No",
             AddActivityTableFields.actions: "",
             AddActivityTableFields.isSelected: false,
             AddActivityTableFields.errors: "",
             AddActivityTableFields.itemId: 0,
-            AddActivityTableFields.depoId: 0,
+            AddActivityTableFields.depoId: [],
+            AddActivityTableFields.brandIds: [],
           }
         : {
             AddActivityTableFields.col1: "0",
@@ -588,13 +665,18 @@ class TableUtils {
             AddActivityTableFields.colQ3: "0",
             AddActivityTableFields.colU4: "",
             AddActivityTableFields.colL5: "",
+            AddActivityTableFields.colBr6: "",
+            AddActivityTableFields.colSp7: "",
+            AddActivityTableFields.speciAttachment: [],
+            AddActivityTableFields.colAW8: "No",
+            AddActivityTableFields.multipleArtworkNeeded: "No",
             AddActivityTableFields.actions: "",
             AddActivityTableFields.isSelected: false,
             AddActivityTableFields.errors: "",
-      AddActivityTableFields.itemId: 0,
-      AddActivityTableFields.depoId: 0,
-
-    };
+            AddActivityTableFields.itemId: 0,
+            AddActivityTableFields.depoId: [],
+            AddActivityTableFields.brandIds: [],
+          };
   }
 }
 
@@ -604,9 +686,15 @@ class AddActivityTableFields {
   static const colQ3 = 'quantity';
   static const colU4 = 'uom';
   static const colL5 = 'popupLocation';
+  static const colBr6 = 'popupBrands';
+  static const colSp7 = 'popupspecification';
+  static const colAW8 = 'popupArtWork';
   static const isSelected = 'isSelected';
   static const actions = 'actions';
   static const errors = 'errors';
   static const itemId = 'itemId';
   static const depoId = 'depoId';
+  static const brandIds = 'brandIds';
+  static const speciAttachment = 'attachSpeci';
+  static const multipleArtworkNeeded = 'multipleArtworkNeeded';
 }

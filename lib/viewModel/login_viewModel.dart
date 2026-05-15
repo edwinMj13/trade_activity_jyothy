@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:trade_activity/data/local/db/data_box_key.dart';
 import 'package:trade_activity/data/local/db/db_client.dart';
 import 'package:trade_activity/data/local/db/data_boxes.dart';
 import 'package:trade_activity/model/user_data/user_data.dart';
@@ -16,7 +17,10 @@ class LoginViewModel extends ChangeNotifier {
 
   bool get isLoggedIn {
     // Check if user exists in database on initial load
-    var user = _dbClient.getData(boxName: DataBoxes.userBox, boxkey: "currentUser");
+    var user = _dbClient.getData(
+      boxName: DataBoxes.userBox,
+      boxkey: DataBoxKey.userDataKey,
+    );
     return user != null;
   }
 
@@ -38,12 +42,12 @@ class LoginViewModel extends ChangeNotifier {
 
   Future<bool> sendOtp(String text) async {
     if (_mobileNumber == null || _mobileNumber!.isEmpty) return false;
-    
+
     try {
       setLoading(true);
       _otpResponse = await _apiRepository.sendOtpApi(text);
       setLoading(false);
-      
+
       return _otpResponse?.result == 1;
     } catch (e) {
       setLoading(false);
@@ -56,28 +60,37 @@ class LoginViewModel extends ChangeNotifier {
 
     try {
       setLoading(true);
-      final success = await _apiRepository.verifyOtpApi(_mobileNumber!, otp);
+      final response = await _apiRepository.verifyOtpApi(_mobileNumber!, otp);
 
-      if (success) {
-        // ... (Simulated user creation remains unchanged for now)
-        final dummyUser = UserData(
-          userID: "1",
-          userName: "Edwin Baby",
-          mobileNo: _mobileNumber,
-          userRole: "SalesExecutive",
+      if (response != null &&
+          response.result == 1 &&
+          response.tradeMarketingDetails != null &&
+          response.tradeMarketingDetails!.isNotEmpty) {
+        final details = response.tradeMarketingDetails!.first;
+
+        final realUser = UserData(
+          userID: details.tradeMarketingUserId?.toString(),
+          userName: details.tradeMarketingUserName,
+          mobileNo: details.mobileNo,
+          address: details.userAddress,
+          emailID: details.email,
+          userRole: details.userRole,
+          attribute1: details.atrributes1,
+          attribute2: details.atrributes2,
+          attribute3: details.atrributes3,
         );
 
         _dbClient.saveData(
-          data: dummyUser,
+          data: realUser,
           boxName: DataBoxes.userBox,
-          boxkey: "currentUser",
+          boxkey: DataBoxKey.userDataKey,
         );
 
         setLoading(false);
-        notifyListeners();
+        // notifyListeners();
         return true;
       }
-      
+
       setLoading(false);
       return false;
     } catch (e) {

@@ -17,6 +17,9 @@ class AddActivityItemListWidget extends StatelessWidget {
     required this.onItemPopup1Tap,
     required this.onItemPopup2Tap,
     required this.onItemPopup3Tap,
+    required this.onSpecificationTap,
+    required this.onArtWorkTap,
+    required this.onBrandsTap,
     required this.onAddTap,
     required this.columnDefs,
     required this.list,
@@ -28,6 +31,9 @@ class AddActivityItemListWidget extends StatelessWidget {
   Function(int) onItemPopup1Tap;
   Function(int) onItemPopup2Tap;
   Function(int) onItemPopup3Tap;
+  Function(int) onSpecificationTap;
+  Function(int) onArtWorkTap;
+  Function(int) onBrandsTap;
   VoidCallback onAddTap;
   String activityType;
   List<Map<String, dynamic>> columnDefs;
@@ -121,6 +127,8 @@ class AddActivityItemListWidget extends StatelessWidget {
                   children: [
                     ...List.generate(columnDefs.length, (defIndex) {
                       final names = columnDefs[defIndex]["name"];
+                      print("names -- $names-- ");
+
                       final labelTitle = columnDefs[defIndex]["label"];
                       if (labelTitle == "Actions") return SizedBox();
                       return Column(
@@ -140,6 +148,15 @@ class AddActivityItemListWidget extends StatelessWidget {
                               } else if (names ==
                                   AddActivityTableFields.colL5) {
                                 onItemPopup3Tap(list.indexOf(model));
+                              } else if (names ==
+                                  AddActivityTableFields.colBr6) {
+                                onBrandsTap(list.indexOf(model));
+                              } else if (names ==
+                                  AddActivityTableFields.colSp7) {
+                                onSpecificationTap(list.indexOf(model));
+                              } else if (names ==
+                                  AddActivityTableFields.colAW8) {
+                                onArtWorkTap(list.indexOf(model));
                               }
                             },
                             context,
@@ -162,8 +179,62 @@ class AddActivityItemListWidget extends StatelessWidget {
               ),
             ),
 
+            /// ART WORK EXPANSION UI
+            // if (model[AddActivityTableFields.colAW8] == "Yes" &&)
+            //   Padding(
+            //     padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 5),
+            //     child: Card(
+            //       color: kTheme.colorScheme.surface,
+            //       shape: RoundedRectangleBorder(
+            //         borderRadius: BorderRadius.circular(10),
+            //       ),
+            //       child: Padding(
+            //         padding: const EdgeInsets.all(12.0),
+            //         child: Column(
+            //           crossAxisAlignment: CrossAxisAlignment.stretch,
+            //           children: [
+            //             Text(
+            //               "Art Work Brands",
+            //               style: kTheme.textTheme.titleSmall?.copyWith(
+            //                 color: kTheme.primaryColor,
+            //                 fontWeight: FontWeight.bold,
+            //               ),
+            //             ),
+            //             const SizedBox(height: 8),
+            //             Wrap(
+            //               spacing: 8,
+            //               runSpacing: 8,
+            //               children: (model[AddActivityTableFields.artWorkBrands] as List).map((brand) {
+            //                 return Container(
+            //                   padding: const EdgeInsets.symmetric(
+            //                     horizontal: 10,
+            //                     vertical: 5,
+            //                   ),
+            //                   decoration: BoxDecoration(
+            //                     color: kTheme.colorScheme.primary.withAlpha(20),
+            //                     borderRadius: BorderRadius.circular(20),
+            //                     border: Border.all(
+            //                       color: kTheme.colorScheme.primary.withAlpha(50),
+            //                     ),
+            //                   ),
+            //                   child: Text(
+            //                     brand.toString(),
+            //                     style: kTheme.textTheme.bodySmall?.copyWith(
+            //                       color: kTheme.colorScheme.primary,
+            //                     ),
+            //                   ),
+            //                 );
+            //               }).toList(),
+            //             ),
+            //           ],
+            //         ),
+            //       ),
+            //     ),
+            //   ),
+
             /// ACTION BUTTONS
-            if (list.length - 1 != 0) actionButtons(kTheme, model, context, index),
+            if (list.length - 1 != 0)
+              actionButtons(kTheme, model, context, index),
           ],
         ),
       ),
@@ -220,43 +291,43 @@ class AddActivityItemListWidget extends StatelessWidget {
           //     ),
           //   ),
           // if (list.length - 1 != 0)
-            Expanded(
-              child: CustomDefaultButton(
-                text: "Delete",
-                borderColor: kTheme.colorScheme.error,
-                backgroundColor: kTheme.colorScheme.error.withAlpha(50),
-                textStyle: kTheme.textTheme.bodySmall?.copyWith(
-                  color: kTheme.colorScheme.error,
-                ),
-                calBack: () async {
-                  final pro = await showDialog(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: Text(
-                        '❗ Alert',
-                        style: kTheme.textTheme.titleMedium?.copyWith(
-                          color: kTheme.colorScheme.error,
-                        ),
-                      ),
-                      content: Text("Do you want to delete this Item"),
-                      actions: [
-                        // TextButton(
-                        //   onPressed: () => ctx.pop(false),
-                        //   child: Text('Cancel'),
-                        // ),
-                        TextButton(
-                          onPressed: () {
-                            removeItem(index);
-                            ctx.pop(true);
-                          },
-                          child: Text('Yes'),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+          Expanded(
+            child: CustomDefaultButton(
+              text: "Delete",
+              borderColor: kTheme.colorScheme.error,
+              backgroundColor: kTheme.colorScheme.error.withAlpha(50),
+              textStyle: kTheme.textTheme.bodySmall?.copyWith(
+                color: kTheme.colorScheme.error,
               ),
+              calBack: () async {
+                final pro = await showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: Text(
+                      '❗ Alert',
+                      style: kTheme.textTheme.titleMedium?.copyWith(
+                        color: kTheme.colorScheme.error,
+                      ),
+                    ),
+                    content: Text("Do you want to delete this Item"),
+                    actions: [
+                      // TextButton(
+                      //   onPressed: () => ctx.pop(false),
+                      //   child: Text('Cancel'),
+                      // ),
+                      TextButton(
+                        onPressed: () {
+                          removeItem(index);
+                          ctx.pop(true);
+                        },
+                        child: Text('Yes'),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
+          ),
           // Expanded(
           //   child: InkWell(
           //     onTap: () => onAddTap(),
@@ -349,8 +420,13 @@ class AddActivityItemListWidget extends StatelessWidget {
         print("${!isItem} -- ${names.contains("quant")}");
 
         if (hasPopup) {
-          onTap();
-          return;
+          if (names == AddActivityTableFields.col2 &&
+              activityType.toLowerCase() == "service") {
+            // Fall through to enterValuespopup
+          } else {
+            onTap();
+            return;
+          }
         }
 
         if (isItem && hasUom) {
@@ -398,20 +474,20 @@ class AddActivityItemListWidget extends StatelessWidget {
                 spacing: 10,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                     Flexible(
-                       child: Text(
-                        (value == null ||
-                                value.toString().isEmpty ||
-                                value.toString() == "0" ||
-                                value.toString() == "0.0")
-                            ? "Tap to enter"
-                            : value.toString(),
-                        style: kTheme.textTheme.bodySmall,
-                        maxLines: 3,
-                        textAlign: TextAlign.end,
-                        overflow: TextOverflow.ellipsis,
-                                           ),
-                     ),
+                  Flexible(
+                    child: Text(
+                      (value == null ||
+                              value.toString().isEmpty ||
+                              value.toString() == "0" ||
+                              value.toString() == "0.0")
+                          ? "Tap to enter"
+                          : value.toString(),
+                      style: kTheme.textTheme.bodySmall,
+                      maxLines: 3,
+                      textAlign: TextAlign.end,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   Icon(
                     Icons.arrow_forward_ios,
                     size: 15,
@@ -452,6 +528,7 @@ class AddActivityItemListWidget extends StatelessWidget {
               keyboardType: names.contains("quant")
                   ? TextInputType.number
                   : TextInputType.text,
+              maxLength: names == AddActivityTableFields.col2 ? 40 : null,
               controllerListener: (val) {},
             ),
             Row(
@@ -466,6 +543,10 @@ class AddActivityItemListWidget extends StatelessWidget {
                     } else if (names == AddActivityTableFields.colU4) {
                       model[AddActivityTableFields.colU4] = textController.text
                           .toString();
+                      updateAfterPopup(model, index);
+                      ctx.pop(true);
+                    } else if (names == AddActivityTableFields.col2) {
+                      model[AddActivityTableFields.col2] = textController.text;
                       updateAfterPopup(model, index);
                       ctx.pop(true);
                     }

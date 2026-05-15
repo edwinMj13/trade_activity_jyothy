@@ -1,5 +1,4 @@
 import '../data/local/hardcode_data.dart';
-
 class PopupResponse {
   num? result;
   String? remarks;
@@ -13,8 +12,8 @@ class PopupResponse {
 
   factory PopupResponse.fromMap(Map<String, dynamic> map) {
     return PopupResponse(
-      result: map['Result'],
-      remarks: map['Remarks'],
+      result: map['result'],
+      remarks: map['remarks'],
       dataList: (map['dataList'] as List?)
           ?.map((e) => PopupDataList.fromMap(e))
           .toList(),
@@ -23,8 +22,8 @@ class PopupResponse {
 
   Map<String, dynamic> toMap() {
     return {
-      "Result": result,
-      "Remarks": remarks,
+      "result": result,
+      "remarks": remarks,
       "dataList": dataList?.map((e) => e.toMap()).toList(),
     };
   }
@@ -43,7 +42,7 @@ class PopupResponse {
 }
 
 class PopupDataList {
-  int? dropDownId;
+  num? dropDownId;
   String? dropDownValue;
   String? field1;
   int? parentId;
@@ -59,21 +58,21 @@ class PopupDataList {
 
   factory PopupDataList.fromMap(Map<String, dynamic> map) {
     return PopupDataList(
-      dropDownId: map['DropDownId']?.toInt(),
-      dropDownValue: map['DropDownValue'],
-      field1: map['Field1'],
-      parentId: map['ParentId']?.toInt(),
-      description: map['Description'],
+      dropDownId: map['dropDownId']?.toInt(),
+      dropDownValue: map['dropDownValue'],
+      field1: map['field1'],
+      parentId: map['parentId']?.toInt(),
+      description: map['description'],
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
-      "DropDownId": dropDownId,
-      "DropDownValue": dropDownValue,
-      "Field1": field1,
-      "ParentId": parentId,
-      "Description": description,
+      "dropDownId": dropDownId,
+      "dropDownValue": dropDownValue,
+      "field1": field1,
+      "parentId": parentId,
+      "description": description,
     };
   }
 

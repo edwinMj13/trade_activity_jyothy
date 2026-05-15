@@ -4,12 +4,23 @@ import 'package:trade_activity/data/remote/network/network_api_service.dart';
 import 'package:trade_activity/model/popup_response.dart';
 import 'package:trade_activity/model/get_all_activity_response_model.dart';
 import 'package:trade_activity/model/send_otp_response_model.dart';
+import 'package:trade_activity/model/user_data/user_data.dart';
+import 'package:trade_activity/model/verify_otp_response_model.dart';
+
+import '../../local/db/data_box_key.dart';
+import '../../local/db/data_boxes.dart';
+import '../../local/db/db_client.dart';
 
 class ApiRepository {
   final BaseApiService _apiService = NetworkApiService();
-  final String? userId;
+  DbClient dbClient;
 
-  ApiRepository({this.userId});
+  UserData get userData => dbClient.getData(
+    boxName: DataBoxes.userBox,
+    boxkey: DataBoxKey.userDataKey,
+  );
+
+  ApiRepository({required this.dbClient});
 
   Future<SendOtpResponseModel?> sendOtpApi(String mobileNumber) async {
     try {
@@ -17,22 +28,24 @@ class ApiRepository {
         ApiEndPoints.sendOtp,
         {'MobileNo': mobileNumber},
       );
-      print("OTP API Response: $response");
+      // print("OTP API Response: $response");
       return SendOtpResponseModel.fromJson(response);
     } catch (e) {
       rethrow;
     }
   }
 
-  Future<bool> verifyOtpApi(String mobileNumber, String otp) async {
+  Future<VerifyOtpResponseModel?> verifyOtpApi(
+    String mobileNumber,
+    String otp,
+  ) async {
     try {
       final response = await _apiService.getPostApiResponse(
         ApiEndPoints.verifyOtp,
         {'MobileNo': mobileNumber, 'OTP': otp},
       );
-      print("Verify OTP Response: $response");
-      // Adjust this logic once the real response structure is known
-      return response['Result'] == 1 || response['status'] == 200;
+      // print("Verify OTP Response: $response");
+      return VerifyOtpResponseModel.fromJson(response);
     } catch (e) {
       rethrow;
     }
@@ -44,16 +57,16 @@ class ApiRepository {
     required String popupTag,
     required String zoneIds,
     required String stateIds,
-  } ) async {
+  }) async {
     try {
       final response = await _apiService.getPostApiResponse(endpoint, {
-        "Tag": popupTag,  //zones,states,depos
+        "Tag": popupTag, //zones,states,depos
         "ZoneId": zoneIds,
         "StateId": stateIds,
-        "UserId": userId,
+        "UserId": userData.userID,
         "Field1": "",
         "Field2": "",
-        "Field3": ""
+        "Field3": "",
       });
       return PopupResponse.fromMap(response);
     } catch (e) {
@@ -65,12 +78,11 @@ class ApiRepository {
     // required String userId,
     required String endpoint,
     required Map<String, dynamic>? map,
-  } ) async {
+  }) async {
     try {
       final response = await _apiService.getPostApiResponse(endpoint, {
-        "UserId": userId,
-        "activityDetails": map?["activityDetails"],
-        "itemList": map?["itemList"],
+        "userId": userData.userID,
+        ...?map,
       });
       return PopupResponse.fromMap(response);
     } catch (e) {
@@ -82,14 +94,13 @@ class ApiRepository {
     required String endpoint,
     int activityId = 0,
     String activityType = "",
-  } ) async {
+  }) async {
     try {
-      final response = await _apiService.getPostApiResponse(endpoint,
-          {
-            "userId": userId,
-            "activityId":activityId,
-            "activityType": activityType,
-          });
+      final response = await _apiService.getPostApiResponse(endpoint, {
+        "userId": userData.userID,
+        "activityId": activityId,
+        "activityType": activityType,
+      });
       return GetAllActivityResponseModel.fromJson(response);
     } catch (e) {
       rethrow;
@@ -101,15 +112,32 @@ class ApiRepository {
     String activityType = "",
   }) async {
     try {
-      final response = await _apiService.getPostApiResponse(
-        ApiEndPoints.getActivityEndPoint,
-        {
-          "UserId": userId,
-          "activityId": activityId,
-          "activityType": activityType,
-        },
-      );
+      final response = await _apiService
+          .getPostApiResponse(ApiEndPoints.getActivityEndPoint, {
+            "UserId": userData.userID,
+            "activityId": activityId,
+            "activityType": activityType,
+          });
       return GetAllActivityResponseModel.fromJson(response);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<PopupResponse> approveActivity({
+    required int activityId,
+    required String action,
+    required String remarks,
+  }) async {
+    try {
+      final response = await _apiService
+          .getPostApiResponse(ApiEndPoints.approveActivityEndPoint, {
+            "activityId": activityId,
+            "userId": userData.userID,
+            "action": action,
+            "remarks": remarks,
+          });
+      return PopupResponse.fromMap(response);
     } catch (e) {
       rethrow;
     }

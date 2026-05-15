@@ -12,6 +12,8 @@ import 'package:trade_activity/view/splash_page/splash_page.dart';
 import '../../model/get_all_activity_response_model.dart';
 import '../../view/main_nav_page/main_nav_page.dart';
 import '../../view/pending_activities_page/pending_activities_page.dart';
+import '../../view/pending_activities_page/merged_activity_page.dart';
+import '../../components/activity_details_page.dart';
 
 class AppRoutes {
   static String splashRoute = '/';
@@ -22,6 +24,8 @@ class AppRoutes {
   static String addActivityRoute = '/add_activity';
   static String myActivitiesRoute = '/my_activities';
   static String pendingActivitiesRoute = '/pending_activities';
+  static String activityDetailsRoute = '/activity_details';
+  static String mergedActivityRoute = '/merged_activity';
 
   static final goRouter = GoRouter(
     initialLocation: splashRoute,
@@ -181,6 +185,31 @@ class AppRoutes {
         builder: (context, state) {
           return PendingActivitiesPage(
             activityListModel: state.extra as GetAllActivityResponseModel,
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.activityDetailsRoute,
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>;
+          return ActivityDetailsPage(
+            activityDet: extra['activityDet'],
+            color: extra['color'],
+            status: extra['status'],
+            onApprove: extra['onApprove'],
+            onReject: extra['onReject'],
+            onMerge: extra['onMerge'],
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.mergedActivityRoute,
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>;
+          return MergedActivityPage(
+            mergeId: extra['mergeId'],
+            targetActivity: extra['targetActivity'],
+            mergedActivities: extra['mergedActivities'],
           );
         },
       ),

@@ -34,46 +34,38 @@ class MultipleSelectionUtils {
     final kTheme = Theme.of(context);
     return InkWell(
       onTap: () async {
-        Consumer<CommonViewModel>(
-          builder: (context, viewModel, _) {
-            return SingleChildScrollView(
-              child: MultipleSelectionWidget(
-                minHeight: size.height * 0.2,
-                maxHeight: size.height * 0.4,
-                showMessage: () => AppUtils.showSnackbar(
-                  "Please select atleast one item",
-                  context,
-                ),
-                callApi: (selectedList) {
-                  clickSelectPopup(
-                    convertMapToChannelList(selectedList),
-                    tag,
-                    viewModel,
-                  );
-                  print("Selected List - $selectedList");
-                },
-                dismissSheet: () => Navigator.of(context).pop(),
-                refreshWidget: () => viewModel.refreshWidget(),
-                list: buildPopupMapSelectAll(
-                  tag,
-                  getDefaultPopupListList(tag, viewModel),
-                ),
-                //TradeUtils.buildBrandMap(TradeUtils.getALlList(tag,viewModel)),
-                selectedList: buildPopupMapSelectAll(
-                  // TradeUtils.getSelectedChannelList(tag, viewModel),
-                  tag,
-                  getSelectedPopupList(tag, viewModel),
-                ),
-                darkColor: kTheme.primaryColor,
-                //primSecColors()[0],
-                lightColor: kTheme.primaryColor.withAlpha(
-                  100,
-                ), //primSecColors()[0].withAlpha(100),
-                // onExport: onExport,
-                // onRefresh: onRefresh,
-              ),
+        multipleSheet(
+          minHeight: size.height * 0.2,
+          maxHeight: size.height * 0.4,
+          showMessage: () =>
+              AppUtils.showSnackbar("Please select atleast one item", context),
+          callApi: (selectedList) {
+            clickSelectPopup(
+              convertMapToChannelList(selectedList),
+              tag,
+              viewModel,
             );
+            print("Selected List - $selectedList");
           },
+          dismissSheet: () => Navigator.of(context).pop(),
+          refreshWidget: () => viewModel.refreshWidget(),
+          list: buildPopupMapSelectAll(
+            tag,
+            getDefaultPopupListList(tag, viewModel),
+          ),
+          //TradeUtils.buildBrandMap(TradeUtils.getALlList(tag,viewModel)),
+          selectedList: buildPopupMapSelectAll(
+            // TradeUtils.getSelectedChannelList(tag, viewModel),
+            tag,
+            getSelectedPopupList(tag, viewModel),
+          ),
+          darkColor: kTheme.primaryColor,
+          //primSecColors()[0],
+          lightColor: kTheme.primaryColor.withAlpha(
+            100,
+          ), //primSecColors()[0].withAlpha(100),
+          // onExport: onExport,
+          // onRefresh: onRefresh,
         ).showAsModalBottomSheetTypeSelect(context);
       },
       child: Consumer<CommonViewModel>(
@@ -90,6 +82,42 @@ class MultipleSelectionUtils {
           );
         },
       ),
+    );
+  }
+
+  static Consumer<CommonViewModel> multipleSheet({
+    required double minHeight,
+    required double maxHeight,
+    required Function() showMessage,
+    required Null Function(dynamic selectedList) callApi,
+    required void Function() dismissSheet,
+    required Function() refreshWidget,
+    required List<Map<String, dynamic>> list,
+    required List<Map<String, dynamic>> selectedList,
+    required ui.Color darkColor,
+    required ui.Color lightColor,
+  }) {
+    return Consumer<CommonViewModel>(
+      builder: (context, viewModel, _) {
+        return SingleChildScrollView(
+          child: MultipleSelectionWidget(
+            minHeight: minHeight,
+            maxHeight: maxHeight,
+            showMessage: () => showMessage(),
+            callApi: (selectedList) => callApi(selectedList),
+            dismissSheet: () => Navigator.of(context).pop(),
+            refreshWidget: () => viewModel.refreshWidget(),
+            list: list,
+            //TradeUtils.buildBrandMap(TradeUtils.getALlList(tag,viewModel)),
+            selectedList: selectedList,
+            darkColor: darkColor,
+            //primSecColors()[0],
+            lightColor: lightColor, //primSecColors()[0].withAlpha(100),
+            // onExport: onExport,
+            // onRefresh: onRefresh,
+          ),
+        );
+      },
     );
   }
 
@@ -233,13 +261,13 @@ class MultipleSelectionUtils {
             list; //viewModel.secDefFilChannelList; // or secDefFilChannelList
         break;
 
-      // case PopupTags.echo:
-      //   sourceList = viewModel.ech; // echo has no channel → empty
-      //   break;
+      case PopupTags.brands:
+        sourceList = list; // echo has no channel → empty
+        break;
 
-      // case PopupTags.depo:
-      //   sourceList = list;//viewModel.tvsDefFilChannelList; // or tvsDefFilChannelList
-      //   break;
+      case PopupTags.depo:
+        sourceList = list;//viewModel.tvsDefFilChannelList; // or tvsDefFilChannelList
+        break;
 
       // case PopupTags.btlPosm:
       //   sourceList = list;//viewModel.btlDefFilChannelList; // or btlDefFilChannelList
@@ -436,4 +464,4 @@ class MultipleSelectionUtils {
   static List<Color> primSecColors() => Colors.accents;
 }
 
-enum PopupTags { zone, state, depo }
+enum PopupTags { zone, state, depo, brands }

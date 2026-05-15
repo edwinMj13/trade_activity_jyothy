@@ -8,6 +8,8 @@ class ApiEndPoints {
 
   // Geographic Data Endpoints
   static const String popupEndPoint = 'TradeMarketingDropdowns';
-  static const String addActivityEndPoint = 'TradeMarketingInsertActivity';
-  static const String getActivityEndPoint = 'TradeMarketingGetActivity';
+  static const String addActivityEndPoint = 'activities/create';
+  static const String updateActivityEndPoint = 'activities/update';
+  static const String getActivityEndPoint = 'activities/get';
+  static const String approveActivityEndPoint = 'activities/action';
 }

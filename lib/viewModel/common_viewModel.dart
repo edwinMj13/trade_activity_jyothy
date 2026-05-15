@@ -9,6 +9,7 @@ import 'package:trade_activity/model/popup_response.dart';
 
 import '../data/local/db/db_client.dart';
 import '../data/remote/repository/api_repository.dart';
+import '../utils/app_utils.dart';
 
 class CommonViewModel extends ChangeNotifier {
   final ApiRepository apiRepository;
@@ -26,7 +27,7 @@ class CommonViewModel extends ChangeNotifier {
   CreateActivityRequestModel? _createActReqModel;
   CreateActivityRequestModel? get createActReqModel => _createActReqModel;
 
-  set setActReqModel(CreateActivityRequestModel? model) =>
+  setActReqModel(CreateActivityRequestModel? model) =>
       _createActReqModel = model;
 
   List<Map<String, dynamic>> _selectedZones = [];
@@ -52,9 +53,10 @@ class CommonViewModel extends ChangeNotifier {
 
   List<PopupDataList>? _activityZonePopup;
   List<PopupDataList>? get activityZonePopup => _activityZonePopup;
-  setActivityZonePopup(
+  Future<void> setActivityZonePopup(
     List<PopupDataList> list, {
     bool needRefresh = true,
+    bool syncStates = true,
   }) async {
     _activityZonePopup = List<PopupDataList>.from(list);
 
@@ -84,7 +86,11 @@ class CommonViewModel extends ChangeNotifier {
         }
       }
     }
-    await callStatePopupData();
+
+    if (syncStates) {
+      await callStatePopupData();
+    }
+
     if (needRefresh) notifyListeners();
   }
 
@@ -141,7 +147,7 @@ class CommonViewModel extends ChangeNotifier {
     if (needRefresh) notifyListeners();
   }
 
-  ApiResponse<PopupResponse> activityZonePopupResponse = ApiResponse.loading();
+  ApiResponse<PopupResponse> activityZonePopupResponse = ApiResponse.none();
 
   setActivityZonePopupResponse(
     ApiResponse<PopupResponse> response, {
@@ -156,7 +162,9 @@ class CommonViewModel extends ChangeNotifier {
     // setActivityZonePopupResponse(ApiResponse.completed(zonesDummyResponse));
     // if (!forceRefresh && _activityDefaultZonePopup != null) return;
 
-    setActivityZonePopupResponse(ApiResponse.loading());
+    if (activityZonePopupResponse.status != Status.completed) {
+      setActivityZonePopupResponse(ApiResponse.loading());
+    }
     try {
       final response = await apiRepository.fetchPopupData(
         endpoint: ApiEndPoints.popupEndPoint,
@@ -166,7 +174,16 @@ class CommonViewModel extends ChangeNotifier {
       );
       if (response.result == 1) {
         _activityDefaultZonePopup = response.dataList;
-        setActivityZonePopup(response.dataList ?? [],needRefresh: false);
+        // Only select all if none are already selected (e.g. in Add mode)
+        if (_activityZonePopup == null || _activityZonePopup!.isEmpty) {
+          await setActivityZonePopup(
+            response.dataList ?? [],
+            needRefresh: false,
+          );
+        } else {
+          // If we already have zones (Edit mode), just fetch the states for them
+          await callStatePopupData();
+        }
         setActivityZonePopupResponse(ApiResponse.completed(response));
       } else {
         setActivityZonePopupResponse(ApiResponse.error(response.remarks));
@@ -176,7 +193,7 @@ class CommonViewModel extends ChangeNotifier {
     }
   }
 
-  ApiResponse<PopupResponse> activityStatePopupResponse = ApiResponse.loading();
+  ApiResponse<PopupResponse> activityStatePopupResponse = ApiResponse.none();
 
   setActivityStatePopupResponse(
     ApiResponse<PopupResponse> response, {
@@ -192,29 +209,22 @@ class CommonViewModel extends ChangeNotifier {
     // setActivityStatePopupResponse(ApiResponse.completed(statesDummyResponse));
     // if (!forceRefresh && _activityDefaultStatePopup != null) return;
 
-    setActivityStatePopupResponse(ApiResponse.loading());
+    if (activityStatePopupResponse.status != Status.completed) {
+      setActivityStatePopupResponse(ApiResponse.loading());
+    }
     try {
       final response = await apiRepository.fetchPopupData(
         endpoint: ApiEndPoints.popupEndPoint,
         popupTag: "states",
-        stateIds:
-            activityStatePopup
-                ?.map((element) => element.dropDownId.toString())
-                .toList()
-                .join(",")
-                .toString() ??
-            "",
-        zoneIds:
-            activityZonePopup
-                ?.map((element) => element.dropDownId.toString())
-                .toList()
-                .join(",")
-                .toString() ??
-            "",
+        stateIds: passPopupIndexToApi(activityStatePopup),
+        zoneIds: passPopupIndexToApi(activityZonePopup),
       );
       if (response.result == 1) {
         _activityDefaultStatePopup = response.dataList;
-        setActivityStatePopup(response.dataList ?? []);
+        // Only select all if none are currently selected
+        if (_activityStatePopup == null || _activityStatePopup!.isEmpty) {
+          setActivityStatePopup(response.dataList ?? [], needRefresh: false);
+        }
         setActivityStatePopupResponse(ApiResponse.completed(response));
       } else {
         setActivityStatePopupResponse(ApiResponse.error(response.remarks));
@@ -222,6 +232,15 @@ class CommonViewModel extends ChangeNotifier {
     } catch (e) {
       setActivityStatePopupResponse(ApiResponse.error(e.toString()));
     }
+  }
+
+  String passPopupIndexToApi(List<PopupDataList>? list) {
+    return list
+            ?.map((element) => element.dropDownId.toString())
+            .toList()
+            .join(",")
+            .toString() ??
+        "";
   }
 
   ApiResponse<PopupResponse> activityTypePopupResponse = ApiResponse.loading();
@@ -291,6 +310,10 @@ class CommonViewModel extends ChangeNotifier {
     }
   }
 
+  List<PopupDataList>? _activityDefaultDepoPopup;
+  List<PopupDataList>? get activityDefaultDepoPopup =>
+      _activityDefaultDepoPopup;
+
   ApiResponse<PopupResponse> itemDepoPopupResponse = ApiResponse.loading();
 
   setItemDepoPopupResponse(
@@ -302,7 +325,24 @@ class CommonViewModel extends ChangeNotifier {
   }
 
   Future<void> callItemDepoPopupData() async {
-    setItemDepoPopupResponse(ApiResponse.completed(itemDepoDummyResponse));
+    setItemDepoPopupResponse(ApiResponse.loading());
+    try {
+      final response = await apiRepository.fetchPopupData(
+        endpoint: ApiEndPoints.popupEndPoint,
+        popupTag: "depos",
+        stateIds: passPopupIndexToApi(activityStatePopup),
+        zoneIds: "",
+      );
+      if (response.result == 1) {
+        _activityDefaultDepoPopup = response.dataList;
+        // setActivityBrandsPopup(response.dataList ?? [],needRefresh: false);
+        setItemDepoPopupResponse(ApiResponse.completed(response));
+      } else {
+        setItemDepoPopupResponse(ApiResponse.error(response.remarks));
+      }
+    } catch (e) {
+      setItemDepoPopupResponse(ApiResponse.error(e.toString()));
+    }
   }
 
   ApiResponse<PopupResponse> addActResponse = ApiResponse.loading();
@@ -315,12 +355,12 @@ class CommonViewModel extends ChangeNotifier {
     if (needRefresh) notifyListeners();
   }
 
-  Future<void> callAddActData() async {
+  Future<void> callAddActData({String? endpoint}) async {
     // setAddActPopupResponse(ApiResponse.completed(itemDepoDummyResponse));
     setAddActPopupResponse(ApiResponse.loading());
     try {
       final response = await apiRepository.createActivity(
-        endpoint: ApiEndPoints.addActivityEndPoint,
+        endpoint: endpoint ?? ApiEndPoints.addActivityEndPoint,
         map: createActReqModel?.toJson(),
       );
       if (response.result == 1) {
@@ -334,46 +374,75 @@ class CommonViewModel extends ChangeNotifier {
     }
   }
 
-  // ApiResponse<PopupResponse> activityDetailsResponse = ApiResponse.loading();
-  //
-  // setActivityDetailsResponse(
-  //     ApiResponse<PopupResponse> response, {
-  //       bool needRefresh = true,
-  //     }) {
-  //   activityDetailsResponse = response;
-  //   if (needRefresh) notifyListeners();
-  // }
-  //
-  // Future<void> callGetActivityDetailsData() async {
-  //   // setAddActPopupResponse(ApiResponse.completed(itemDepoDummyResponse));
-  //   setActivityDetailsResponse(ApiResponse.loading());
-  //   try {
-  //     final response = await apiRepository.createActivity(
-  //       endpoint:ApiEndPoints.addActivityEndPoint,
-  //       map:createActReqModel?.toJson(),
-  //     );
-  //     if(response.result==1){
-  //       // _activityDefaultTypePopup = response.dataList;
-  //       setActivityDetailsResponse(ApiResponse.completed(response));
-  //     }else{
-  //       setActivityDetailsResponse(ApiResponse.error(response.remarks));
-  //     }
-  //   } catch (e) {
-  //     setActivityDetailsResponse(ApiResponse.error(e.toString()));
-  //   }
-  // }
+  List<PopupDataList>? _activityBrandsPopup;
+  List<PopupDataList>? get activityBrandsPopup => _activityBrandsPopup;
 
-  PlatformFile? _platformFile;
+  List<PopupDataList>? _activityDefaultBrandsPopup;
+  List<PopupDataList>? get activityDefaultBrandsPopup =>
+      _activityDefaultBrandsPopup;
 
-  PlatformFile? get platformFile => _platformFile;
+  setActivityBrandsPopup(List<PopupDataList> list, {bool needRefresh = true}) {
+    _activityBrandsPopup = List<PopupDataList>.from(list);
+    if (needRefresh) notifyListeners();
+  }
 
-  void setPlatformFile(PlatformFile? file) {
-    _platformFile = file;
+  ApiResponse<PopupResponse> activityBrandsPopupResponse =
+      ApiResponse.loading();
+
+  setActivityBrandsPopupResponse(
+    ApiResponse<PopupResponse> response, {
+    bool needRefresh = true,
+  }) {
+    // _activityDefaultStatePopup = response.data?.dataList;
+
+    activityBrandsPopupResponse = response;
+    if (needRefresh) notifyListeners();
+  }
+
+  Future<void> callBrandsPopupData({bool forceRefresh = false}) async {
+    // setActivityBrandsPopupResponse(ApiResponse.completed(statesDummyResponse));
+    // if (!forceRefresh && _activityDefaultStatePopup != null) return;
+
+    setActivityBrandsPopupResponse(ApiResponse.loading());
+    try {
+      final response = await apiRepository.fetchPopupData(
+        endpoint: ApiEndPoints.popupEndPoint,
+        popupTag: "brands",
+        stateIds: "",
+        zoneIds: "",
+      );
+      if (response.result == 1) {
+        _activityDefaultBrandsPopup = response.dataList;
+        // setActivityBrandsPopup(response.dataList ?? [],needRefresh: false);
+        setActivityBrandsPopupResponse(ApiResponse.completed(response));
+      } else {
+        setActivityBrandsPopupResponse(ApiResponse.error(response.remarks));
+      }
+    } catch (e) {
+      setActivityBrandsPopupResponse(ApiResponse.error(e.toString()));
+    }
+  }
+
+  List<PlatformFile>? _budgetPlatformFile;
+
+  List<PlatformFile>? get budgetPlatformFile => _budgetPlatformFile;
+
+  List<Map<String, String>>? _savedAttachment;
+  List<Map<String, String>>? get savedAttachment => _savedAttachment;
+
+  setSavedAttachment() async {
+    _savedAttachment = await AppUtils.prepareAttachments(_budgetPlatformFile);
+  }
+
+  void setBudgetPlatformFile(List<PlatformFile>? file) {
+    file?.removeWhere((element) => element.name == "U-C");
+    _budgetPlatformFile = file;
+    setSavedAttachment();
     notifyListeners();
   }
 
-  void clearFile() {
-    _platformFile = null;
+  void removePlatformFile(int index) {
+    _budgetPlatformFile?.removeAt(index);
     notifyListeners();
   }
 }

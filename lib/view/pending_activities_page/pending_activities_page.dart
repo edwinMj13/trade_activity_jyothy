@@ -1,8 +1,17 @@
+import 'dart:math';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:trade_activity/model/get_all_activity_response_model.dart';
+import 'package:trade_activity/utils/app_utils.dart';
 import 'package:trade_activity/utils/widget_extensions.dart';
+import 'package:trade_activity/viewModel/pending_activities_viewmodel.dart';
+import 'package:trade_activity/components/merge_selection_sheet.dart';
 import '../../components/my_activities_filter.dart';
+import '../../utils/routes/app_routes.dart';
+import '../../viewModel/home_viewmodel.dart';
 
 class PendingActivitiesPage extends StatefulWidget {
   const PendingActivitiesPage({super.key, required this.activityListModel});
@@ -18,73 +27,142 @@ class _PendingActivitiesPageState extends State<PendingActivitiesPage> {
   Color get itemTypeColor => Colors.accents[2];
 
   String selectedStatus = "Pending";
-  List<Map<String, dynamic>> chipList = [
-    {'label': 'Pending', 'icon': Icons.hourglass_empty},
-    {'label': 'Approved', 'icon': Icons.check_circle},
-    {'label': 'Rejected', 'icon': Icons.cancel},
-  ];
+  List<Map<String, dynamic>> chipList = [];
 
   late List<DataGetList> allActivities;
   Map<DataGetList, String> activityStatusMap = {};
+
+  bool isSelectionMode = false;
+  bool isSearchMode = false;
+  List<num> selectedActivityIds = [];
+  String searchText = "";
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     allActivities = List.from(widget.activityListModel.dataList ?? []);
-    // Initialize all as Pending for dummy data
     for (var activity in allActivities) {
-      activityStatusMap[activity] = "Pending";
+      activityStatusMap[activity] = activity.status ?? "Pending";
+    }
+    _updateChipList();
+  }
+
+  void _updateChipList() {
+    Set<String> availableStatuses = {
+      'Pending',
+      'Approved',
+      'Rejected',
+      ...activityStatusMap.values,
+    };
+
+    List<Map<String, dynamic>> newChipList = [];
+    for (String status in availableStatuses) {
+      IconData icon = Icons.label_outline;
+      if (status == 'Pending')
+        icon = Icons.hourglass_empty;
+      else if (status == 'Approved')
+        icon = Icons.check_circle;
+      else if (status == 'Rejected')
+        icon = Icons.cancel;
+
+      int count = activityStatusMap.values.where((s) => s == status).length;
+      newChipList.add({
+        'status': status,
+        'label': '$status ($count)',
+        'icon': icon,
+      });
+    }
+
+    newChipList.sort((a, b) {
+      List<String> order = ['Pending', 'Approved', 'Rejected'];
+      int indexA = order.indexOf(a['status']);
+      int indexB = order.indexOf(b['status']);
+      if (indexA == -1) indexA = 999;
+      if (indexB == -1) indexB = 999;
+      return indexA.compareTo(indexB);
+    });
+
+    chipList = newChipList;
+    if (!availableStatuses.contains(selectedStatus) &&
+        availableStatuses.isNotEmpty) {
+      selectedStatus = chipList.first['status'];
     }
   }
 
   List<DataGetList> get filteredList {
-    return allActivities
-        .where((activity) => activityStatusMap[activity] == selectedStatus)
-        .toList();
+    return allActivities.where((activity) {
+      final matchesStatus = activityStatusMap[activity] == selectedStatus;
+      if (searchText.isEmpty) return matchesStatus;
+
+      final activityId = activity.activityId?.toString() ?? "";
+      final zoneName =
+          activity.selectedZones?.first.zoneName?.toLowerCase() ?? "";
+      final type = activity.activityDetails?.activityType?.toLowerCase() ?? "";
+
+      final matchesSearch =
+          activityId.contains(searchText.toLowerCase()) ||
+          zoneName.contains(searchText.toLowerCase()) ||
+          type.contains(searchText.toLowerCase());
+
+      return matchesStatus && matchesSearch;
+    }).toList();
   }
 
   void _approveActivity(DataGetList activity) {
-    setState(() {
-      activityStatusMap[activity] = "Approved";
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Activity Approved')),
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(child: CupertinoActivityIndicator()),
+    );
+
+    context.read<PendingActivitiesViewModel>().approveActivity(
+      activityId: activity.activityId?.toInt() ?? 0,
+      remarks: "Approved by consolidator",
+      onSuccess: () {
+        Navigator.pop(context); // Dismiss loading
+        setState(() {
+          activityStatusMap[activity] = "Approved";
+          _updateChipList();
+        });
+        AppUtils.showSnackbar('Activity Approved', context);
+      },
+      onError: (error) {
+        Navigator.pop(context); // Dismiss loading
+        AppUtils.showSnackbar('Failed to approve: $error', context);
+      },
     );
   }
 
   void _rejectActivity(DataGetList activity) {
-    setState(() {
-      activityStatusMap[activity] = "Rejected";
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Activity Rejected')),
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(child: CupertinoActivityIndicator()),
+    );
+    context.read<PendingActivitiesViewModel>().rejectActivity(
+      activityId: activity.activityId?.toInt() ?? 0,
+      remarks: "Rejected by consolidator",
+      onSuccess: () {
+        Navigator.pop(context); // Dismiss loading
+        setState(() {
+          activityStatusMap[activity] = "Rejected";
+          _updateChipList();
+        });
+        AppUtils.showSnackbar('Activity Rejected', context);
+      },
+      onError: (error) {
+        Navigator.pop(context); // Dismiss loading
+        AppUtils.showSnackbar('Failed to reject: $error', context);
+      },
     );
   }
 
-  void _mergeActivity(DataGetList activity) {
-    List<DataGetList> mergeableActivities = [];
-    final pendingActivities = allActivities.where((a) => activityStatusMap[a] == "Pending").toList();
-    
-    for (var other in pendingActivities) {
-      if (other == activity) continue;
-      if (activity.itemList?.length == other.itemList?.length) {
-        bool allQuantitiesMatch = true;
-        for (int j = 0; j < (activity.itemList?.length ?? 0); j++) {
-          if (activity.itemList![j].quantity != other.itemList![j].quantity) {
-            allQuantitiesMatch = false;
-            break;
-          }
-        }
-        if (allQuantitiesMatch) {
-          mergeableActivities.add(other);
-        }
-      }
-    }
+  void _mergeActivity(DataGetList activity, [List<num>? selectedIds]) {
+    final kTheme = Theme.of(context);
 
-    if (mergeableActivities.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No mergeable activities found based on item quantities.')),
-      );
+    if (selectedIds == null || selectedIds.isEmpty) {
+      AppUtils.showSnackbar('No activities selected for merging.', context);
       return;
     }
 
@@ -92,29 +170,173 @@ class _PendingActivitiesPageState extends State<PendingActivitiesPage> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Merge Activities'),
-          content: Text(
-            'Found ${mergeableActivities.length} activity(s) with matching required quantities in different zones.\n\nMerge them together?',
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          backgroundColor: kTheme.colorScheme.surface,
+          surfaceTintColor: kTheme.colorScheme.surface,
+          title: Row(
+            children: [
+              Icon(Icons.merge_type, color: kTheme.primaryColor),
+              const SizedBox(width: 10),
+              Text(
+                'Confirm Merge',
+                style: kTheme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: kTheme.colorScheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Are you sure you want to merge?',
+                style: kTheme.textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: kTheme.colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: kTheme.colorScheme.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: kTheme.colorScheme.primary.withOpacity(0.2),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Selected Activity IDs:',
+                      style: kTheme.textTheme.labelMedium?.copyWith(
+                        color: kTheme.colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      selectedIds.join(", "),
+                      style: kTheme.textTheme.bodyMedium?.copyWith(
+                        color: kTheme.colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              RichText(
+                text: TextSpan(
+                  style: kTheme.textTheme.bodyMedium?.copyWith(
+                    color: kTheme.colorScheme.onSurfaceVariant,
+                  ),
+                  children: [
+                    const TextSpan(text: 'These will be merged into '),
+                    TextSpan(
+                      text: 'Activity #${activity.activityId}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const TextSpan(text: '.'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    size: 16,
+                    color: kTheme.colorScheme.error,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'This action cannot be undone.',
+                      style: kTheme.textTheme.labelSmall?.copyWith(
+                        color: kTheme.colorScheme.error,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actionsPadding: const EdgeInsets.only(
+            right: 16,
+            bottom: 16,
+            left: 16,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
+              style: TextButton.styleFrom(
+                foregroundColor: kTheme.colorScheme.secondary,
+              ),
               child: const Text('Cancel'),
             ),
-            FilledButton(
+            const SizedBox(width: 8),
+            ElevatedButton(
               onPressed: () {
                 Navigator.pop(context);
+
+                // Generate Random Merge ID
+                final mergeId =
+                    "MRG-${Random().nextInt(999999).toString().padLeft(6, '0')}";
+
+                // Identify the actual objects for the summary page before removing them
+                final mergedActivityObjects = allActivities
+                    .where((a) => selectedIds.contains(a.activityId))
+                    .toList();
+
                 setState(() {
-                  for (var mergeable in mergeableActivities) {
-                    allActivities.remove(mergeable);
-                    activityStatusMap.remove(mergeable);
+                  for (var id in selectedIds) {
+                    allActivities.removeWhere((a) => a.activityId == id);
+                    activityStatusMap.removeWhere(
+                      (key, value) => key.activityId == id,
+                    );
                   }
+                  _updateChipList();
                 });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Activities merged successfully! vendor will send items together.')),
+
+                // Navigate to Merged Details Screen
+                context.push(
+                  AppRoutes.mergedActivityRoute,
+                  extra: {
+                    'mergeId': mergeId,
+                    'targetActivity': activity,
+                    'mergedActivities': mergedActivityObjects,
+                  },
+                );
+
+                AppUtils.showSnackbar(
+                  'Activities merged successfully!',
+                  context,
                 );
               },
-              child: const Text('Merge'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: kTheme.primaryColor,
+                foregroundColor: kTheme.colorScheme.onPrimary,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
+              ),
+              child: Text(
+                'Confirm Merge',
+                style: kTheme.textTheme.titleMedium?.copyWith(color: kTheme.colorScheme.surface),
+              ),
             ),
           ],
         );
@@ -125,104 +347,179 @@ class _PendingActivitiesPageState extends State<PendingActivitiesPage> {
   @override
   Widget build(BuildContext context) {
     final listToShow = filteredList;
+    final kTheme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text("Pending Approvals")),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10.0),
-        child: Column(
-          spacing: 10,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Stack(
-                    children: [
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: List.generate(chipList.length, (index) {
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: getChipWidget(
-                                context,
-                                chipList[index]["label"],
-                                chipList[index]["icon"],
-                              ),
-                            );
-                          }),
-                        ),
-                      ),
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        bottom: 0,
-                        child: IgnorePointer(
-                          child: Container(
-                            width: 60,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                                colors: [
-                                  Theme.of(context).scaffoldBackgroundColor.withOpacity(0.0),
-                                  Theme.of(context).scaffoldBackgroundColor.withOpacity(0.7),
-                                  Theme.of(context).scaffoldBackgroundColor,
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+      appBar: AppBar(
+        title: isSearchMode
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                style: TextStyle(
+                  color: kTheme.colorScheme.onPrimary,
+                  fontSize: 16,
+                ),
+                onChanged: (val) {
+                  setState(() {
+                    searchText = val;
+                  });
+                },
+                decoration: InputDecoration(
+                  hintText: "Search ID, Zone, or Type...",
+                  hintStyle: TextStyle(
+                    color: kTheme.colorScheme.onPrimary.withOpacity(0.7),
                   ),
+                  border: InputBorder.none,
                 ),
-                TextButton.icon(
-                  onPressed: () {
-                    MyActivitiesFilter().showAsModalBottomSheetTypeSelect(context);
-                  },
-                  icon: const Icon(Icons.tune),
-                  label: const Text("Filters"),
-                ),
-              ],
+              )
+            : Text(isSelectionMode ? "Select Activities" : "Pending Approval"),
+        actions: [
+          if (isSearchMode)
+            IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () {
+                setState(() {
+                  isSearchMode = false;
+                  searchText = "";
+                  _searchController.clear();
+                });
+              },
+            )
+          else ...[
+            IconButton(
+              icon: const Icon(Icons.search),
+              onPressed: () {
+                setState(() {
+                  isSearchMode = true;
+                });
+              },
             ),
+            if (!isSelectionMode)
+              IconButton(
+                icon: const Icon(Icons.merge_type),
+                onPressed: () {
+                  setState(() {
+                    isSelectionMode = true;
+                    selectedActivityIds.clear();
+                  });
+                },
+                tooltip: "Enter Merge Mode",
+              ),
+            if (isSelectionMode)
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    isSelectionMode = false;
+                    selectedActivityIds.clear();
+                  });
+                },
+                child: const Text(
+                  "Cancel",
+                  style: TextStyle(color: Colors.red),
+                ),
+              ),
+          ],
+        ],
+      ),
+      floatingActionButton: (isSelectionMode && selectedActivityIds.isNotEmpty)
+          ? FloatingActionButton.extended(
+              onPressed: () {
+                if (selectedActivityIds.length > 1) {
+                  final firstActivity = allActivities.firstWhere(
+                    (a) => a.activityId == selectedActivityIds.first,
+                  );
+                  _mergeActivity(
+                    firstActivity,
+                    selectedActivityIds.skip(1).toList(),
+                  );
+                  setState(() {
+                    isSelectionMode = false;
+                    selectedActivityIds.clear();
+                  });
+                } else {
+                  AppUtils.showSnackbar(
+                    "Select at least 2 activities to merge",
+                    context,
+                  );
+                }
+              },
+              label: Text("Merge (${selectedActivityIds.length})",style: kTheme.textTheme.titleMedium?.copyWith(color: kTheme.colorScheme.surface),),
+              icon: Icon(Icons.merge_type,color: kTheme.colorScheme.surface,),
+              backgroundColor: Colors.blue,
+            )
+          : null,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: [
+                  ...chipList.map((chip) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: getChipWidget(
+                        context,
+                        chip['status'],
+                        chip['label'],
+                        chip['icon'],
+                      ),
+                    );
+                  }),
+                  TextButton.icon(
+                    onPressed: () {
+                      MyActivitiesFilter().showAsModalBottomSheetTypeSelect(
+                        context,
+                      );
+                    },
+                    icon: const Icon(Icons.tune),
+                    label: const Text("Filters"),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
             Expanded(
               child: listToShow.isEmpty
-                  ? const Center(child: Text("No activities found in this status."))
-                  : AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 300),
-                      transitionBuilder: (Widget child, Animation<double> animation) {
-                        return FadeTransition(opacity: animation, child: child);
+                  ? const Center(child: Text("No activities found."))
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        bool isDesktop = constraints.maxWidth > 800;
+                        return AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 300),
+                          child: RefreshIndicator.adaptive(
+                            onRefresh: () async {
+                              final homeVM = context.read<HomeViewModel>();
+                              await homeVM.callAddActData();
+                              if (homeVM.activityResponse.data != null) {
+                                final freshData = List<DataGetList>.from(
+                                  homeVM.activityResponse.data!.dataList ?? [],
+                                );
+                                setState(() {
+                                  for (var activity in freshData) {
+                                    bool exists = allActivities.any(
+                                      (element) =>
+                                          element.activityId ==
+                                          activity.activityId,
+                                    );
+                                    if (!exists) {
+                                      allActivities.insert(0, activity);
+                                      activityStatusMap[activity] =
+                                          activity.status ?? "Pending";
+                                    }
+                                  }
+                                  _updateChipList();
+                                });
+                              }
+                            },
+                            child: isDesktop
+                                ? _buildDesktopTable(listToShow, kTheme)
+                                : _buildMobileList(listToShow, kTheme),
+                          ),
+                        );
                       },
-                      child: ListView.separated(
-                        key: ValueKey<String>(selectedStatus),
-                        itemCount: listToShow.length,
-                        separatorBuilder: (context, index) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          final activityDet = listToShow[index];
-                          
-                          // Determine color based on status
-                          Color cardColor;
-                          if (selectedStatus == "Pending") {
-                            cardColor = Colors.orange;
-                          } else if (selectedStatus == "Approved") {
-                            cardColor = Colors.green;
-                          } else if (selectedStatus == "Rejected") {
-                            cardColor = Colors.red.shade400;
-                          } else {
-                            cardColor = (activityDet.activityDetails?.activityType ?? "") == "Item" ? itemTypeColor : serviceTypeColor;
-                          }
-                              
-                          return PendingActivityCard(
-                            activityDet: activityDet,
-                            color: cardColor,
-                            status: selectedStatus,
-                            onApprove: () => _approveActivity(activityDet),
-                            onReject: () => _rejectActivity(activityDet),
-                            onMerge: () => _mergeActivity(activityDet),
-                          );
-                        },
-                      ),
                     ),
             ),
           ],
@@ -231,15 +528,227 @@ class _PendingActivitiesPageState extends State<PendingActivitiesPage> {
     );
   }
 
-  ActionChip getChipWidget(BuildContext context, String text, IconData icon) {
+  void _navigateToDetails(DataGetList activityDet, Color cardColor) {
+    context.push(
+      AppRoutes.activityDetailsRoute,
+      extra: {
+        'activityDet': activityDet,
+        'color': cardColor,
+        'status': selectedStatus,
+        'onApprove': () {
+          Navigator.pop(context);
+          _approveActivity(activityDet);
+        },
+        'onReject': () {
+          Navigator.pop(context);
+          _rejectActivity(activityDet);
+        },
+        'onMerge': (List<num> selectedIds) {
+          _mergeActivity(activityDet, selectedIds);
+        },
+      },
+    );
+  }
+
+  Widget _buildDesktopTable(List<DataGetList> listToShow, ThemeData kTheme) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.vertical,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: DataTable(
+              showCheckboxColumn: isSelectionMode,
+              headingTextStyle: kTheme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+              columns: const [
+                DataColumn(label: Text("ID")),
+                DataColumn(label: Text("Zone & State")),
+                DataColumn(label: Text("City")),
+                DataColumn(label: Text("Type")),
+                DataColumn(label: Text("Budget")),
+                DataColumn(label: Text("Items")),
+                DataColumn(label: Text("Actions")),
+              ],
+              rows: listToShow.map((activityDet) {
+                Color cardColor;
+                if (selectedStatus == "Pending") {
+                  cardColor =
+                      activityDet.activityDetails?.activityType
+                              ?.toLowerCase() ==
+                          "item"
+                      ? Colors.orange
+                      : Colors.blue;
+                } else if (selectedStatus == "Approved") {
+                  cardColor = Colors.green;
+                } else {
+                  cardColor = Colors.red;
+                }
+
+                final isSelected = selectedActivityIds.contains(
+                  activityDet.activityId,
+                );
+
+                return DataRow(
+                  selected: isSelected,
+                  onSelectChanged: isSelectionMode
+                      ? (val) {
+                          setState(() {
+                            if (val == true) {
+                              selectedActivityIds.add(activityDet.activityId!);
+                            } else {
+                              selectedActivityIds.remove(
+                                activityDet.activityId,
+                              );
+                            }
+                          });
+                        }
+                      : null,
+                  cells: [
+                    DataCell(
+                      Text(
+                        "#${activityDet.activityId ?? ''}",
+                        style: TextStyle(
+                          color: cardColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      onTap: () {
+                        if (!isSelectionMode) {
+                          _navigateToDetails(activityDet, cardColor);
+                        }
+                      },
+                    ),
+                    DataCell(
+                      Text(
+                        "${activityDet.selectedZones?.first.zoneName ?? ''} - ${activityDet.selectedZones?.first.states?.map((e) => e.stateName).join(', ') ?? ''}",
+                      ),
+                    ),
+                    DataCell(
+                      Text(
+                        activityDet.activityDetails?.cityId?.toString() ?? "",
+                      ),
+                    ),
+                    DataCell(
+                      Text(activityDet.activityDetails?.activityType ?? ""),
+                    ),
+                    DataCell(
+                      Text(
+                        "₹${activityDet.activityDetails?.budget?.toString() ?? '0'}",
+                      ),
+                    ),
+                    DataCell(Text("${activityDet.itemList?.length ?? 0}")),
+                    DataCell(
+                      isSelectionMode
+                          ? const SizedBox()
+                          : selectedStatus == "Pending"
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.check_circle,
+                                    color: Colors.green,
+                                  ),
+                                  onPressed: () =>
+                                      _approveActivity(activityDet),
+                                  tooltip: "Approve",
+                                ),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.cancel,
+                                    color: Colors.red,
+                                  ),
+                                  onPressed: () => _rejectActivity(activityDet),
+                                  tooltip: "Reject",
+                                ),
+                              ],
+                            )
+                          : const SizedBox(),
+                    ),
+                  ],
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMobileList(List<DataGetList> listToShow, ThemeData kTheme) {
+    return ListView.separated(
+      key: ValueKey<String>(selectedStatus),
+      padding: const EdgeInsets.all(16),
+      itemCount: listToShow.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final activityDet = listToShow[index];
+        Color cardColor;
+        if (selectedStatus == "Pending") {
+          cardColor =
+              activityDet.activityDetails?.activityType?.toLowerCase() == "item"
+              ? Colors.orange
+              : Colors.blue;
+        } else if (selectedStatus == "Approved") {
+          cardColor = Colors.green;
+        } else {
+          cardColor = Colors.red;
+        }
+
+        return InkWell(
+          onTap: () {
+            if (isSelectionMode) {
+              setState(() {
+                if (selectedActivityIds.contains(activityDet.activityId)) {
+                  selectedActivityIds.remove(activityDet.activityId);
+                } else {
+                  selectedActivityIds.add(activityDet.activityId!);
+                }
+              });
+            } else {
+              _navigateToDetails(activityDet, cardColor);
+            }
+          },
+          child: PendingActivityCard(
+            activityDet: activityDet,
+            color: cardColor,
+            status: selectedStatus,
+            selectionMode: isSelectionMode,
+            isSelected: selectedActivityIds.contains(activityDet.activityId),
+            onSelected: (val) {
+              setState(() {
+                if (val == true) {
+                  selectedActivityIds.add(activityDet.activityId!);
+                } else {
+                  selectedActivityIds.remove(activityDet.activityId);
+                }
+              });
+            },
+            onApprove: () => _approveActivity(activityDet),
+            onReject: () => _rejectActivity(activityDet),
+          ),
+        );
+      },
+    );
+  }
+
+  ActionChip getChipWidget(
+    BuildContext context,
+    String status,
+    String label,
+    IconData icon,
+  ) {
     final kTheme = Theme.of(context);
-    final isTextSame = text == selectedStatus;
-    
-    // Status colors
+    final isTextSame = status == selectedStatus;
+
     Color baseColor = kTheme.colorScheme.primary;
-    if (text == "Approved") baseColor = Colors.green;
-    if (text == "Rejected") baseColor = Colors.red;
-    if (text == "Pending") baseColor = Colors.orange;
+    if (status == "Approved") baseColor = Colors.green;
+    if (status == "Rejected") baseColor = Colors.red;
+    if (status == "Pending") baseColor = Colors.orange;
 
     final inactiveColor = kTheme.colorScheme.inverseSurface;
     final activeColor = baseColor;
@@ -248,21 +757,25 @@ class _PendingActivitiesPageState extends State<PendingActivitiesPage> {
       visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
       padding: const EdgeInsets.symmetric(horizontal: 6),
       labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-      avatar: Icon(icon, color: isTextSame ? activeColor : inactiveColor, size: 15),
+      avatar: Icon(
+        icon,
+        size: 16,
+        color: isTextSame ? Colors.white : inactiveColor.withAlpha(150),
+      ),
       label: Text(
-        text,
-        style: kTheme.textTheme.labelSmall?.copyWith(
-          fontWeight: isTextSame ? FontWeight.w900 : FontWeight.w500,
-          color: isTextSame ? activeColor : inactiveColor,
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          color: isTextSame ? Colors.white : inactiveColor.withAlpha(150),
+          fontWeight: isTextSame ? FontWeight.bold : FontWeight.normal,
         ),
       ),
-      elevation: 3,
       onPressed: () {
         setState(() {
-          selectedStatus = text;
+          selectedStatus = status;
         });
       },
-      backgroundColor: isTextSame ? activeColor.withAlpha(30) : kTheme.colorScheme.surface,
+      backgroundColor: isTextSame ? activeColor : inactiveColor.withAlpha(0),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
@@ -278,18 +791,22 @@ class PendingActivityCard extends StatelessWidget {
   final DataGetList activityDet;
   final Color color;
   final String status;
+  final bool selectionMode;
+  final bool isSelected;
+  final ValueChanged<bool?>? onSelected;
   final VoidCallback onApprove;
   final VoidCallback onReject;
-  final VoidCallback onMerge;
 
   const PendingActivityCard({
     super.key,
     required this.activityDet,
     required this.color,
     required this.status,
+    this.selectionMode = false,
+    this.isSelected = false,
+    this.onSelected,
     required this.onApprove,
     required this.onReject,
-    required this.onMerge,
   });
 
   @override
@@ -299,29 +816,70 @@ class PendingActivityCard extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            color.withOpacity(0.2),
-            color.withOpacity(0.05),
-          ],
+          colors: [color.withOpacity(0.2), color.withOpacity(0.05)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(12),
+        border: isSelected
+            ? Border.all(color: kTheme.colorScheme.primary, width: 2)
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 5,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             children: [
-              Icon(Icons.location_on_rounded, size: 20, color: color),
-              Text(
-                "${activityDet.selectedZones?.first.zoneName ?? ""}",
-                style: kTheme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w900),
+              Expanded(
+                child: Wrap(
+                  spacing: 5,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: color.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: color.withOpacity(0.3)),
+                      ),
+                      child: Text(
+                        "#${activityDet.activityId ?? ""}",
+                        style: kTheme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: color,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(Icons.location_on_rounded, size: 18, color: color),
+                    Text(
+                      "${activityDet.selectedZones?.first.zoneName ?? ""}",
+                      style: kTheme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      " | ${activityDet.selectedZones?.first.states?.map((e) => e.stateName).join(", ") ?? ""} | ",
+                      style: kTheme.textTheme.labelSmall,
+                    ),
+                    Text(
+                      activityDet.activityDetails?.cityId?.toString() ?? "",
+                      style: kTheme.textTheme.labelSmall,
+                    ),
+                  ],
+                ),
               ),
-              Text(" | ${activityDet.selectedZones?.first.states?.map((e) => e.stateName).join(", ") ?? ""} | ", style: kTheme.textTheme.labelSmall),
-              Text(activityDet.activityDetails?.cityId?.toString() ?? "", style: kTheme.textTheme.labelSmall),
+              if (selectionMode)
+                Checkbox(
+                  value: isSelected,
+                  onChanged: onSelected,checkColor: kTheme.colorScheme.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 6),
@@ -330,10 +888,18 @@ class PendingActivityCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Expanded(
-                child: getChild(context, "Activity Type : ", activityDet.activityDetails?.activityType ?? ""),
+                child: getChild(
+                  context,
+                  "Activity Type : ",
+                  activityDet.activityDetails?.activityType ?? "",
+                ),
               ),
               Expanded(
-                child: getChild(context, "Budget : ", activityDet.activityDetails?.budget?.toString() ?? ""),
+                child: getChild(
+                  context,
+                  "Budget : ",
+                  activityDet.activityDetails?.budget?.toString() ?? "",
+                ),
               ),
             ],
           ),
@@ -343,13 +909,16 @@ class PendingActivityCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Expanded(
-                child: getChild(context, "Items required: ", "${activityDet.itemList?.length ?? 0}"),
+                child: getChild(
+                  context,
+                  "Items required: ",
+                  "${activityDet.itemList?.length ?? 0}",
+                ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-
-          if (status == "Pending") ...[
+          if (status == "Pending" && !selectionMode) ...[
             const Divider(height: 10, thickness: 0.5),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -360,7 +929,10 @@ class PendingActivityCard extends StatelessWidget {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.red,
                       side: const BorderSide(color: Colors.red),
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 8,
+                      ),
                       minimumSize: const Size(0, 30),
                     ),
                     child: const Text('Reject', style: TextStyle(fontSize: 12)),
@@ -369,31 +941,25 @@ class PendingActivityCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: onMerge,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.blue,
-                      side: const BorderSide(color: Colors.blue),
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                      minimumSize: const Size(0, 30),
-                    ),
-                    child: const Text('Merge', style: TextStyle(fontSize: 12)),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(
                     onPressed: onApprove,
                     style: FilledButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                      foregroundColor: Colors.green,
+                      side: const BorderSide(color: Colors.green),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 8,
+                      ),
                       minimumSize: const Size(0, 30),
                     ),
-                    child: const Text('Approve', style: TextStyle(fontSize: 12)),
+                    child: const Text(
+                      'Approve',
+                      style: TextStyle(fontSize: 12),
+                    ),
                   ),
                 ),
               ],
-            )
-          ]
+            ),
+          ],
         ],
       ),
     );
@@ -411,7 +977,13 @@ class PendingActivityCard extends StatelessWidget {
           ),
           maxLines: 2,
         ),
-        Expanded(child: Text("$value ", style: kTheme.textTheme.labelSmall)),
+        Expanded(
+          child: Text(
+            "$value ",
+            style: kTheme.textTheme.labelSmall,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
   }

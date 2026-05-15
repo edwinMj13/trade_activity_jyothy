@@ -1,19 +1,16 @@
 import 'dart:math' as math;
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:trade_activity/model/get_all_activity_response_model.dart';
+import 'package:trade_activity/components/merge_selection_sheet.dart';
 import 'package:trade_activity/utils/widget_extensions.dart';
-
-import '../../components/custom_textform_field_widget.dart';
+import 'package:trade_activity/utils/app_utils.dart';
 import '../../components/my_activities_filter.dart';
-import '../../components/simple_dropdown_widget.dart';
-import '../../data/local/hardcode_data.dart';
 import '../../utils/routes/app_routes.dart';
-import '../../utils/table_utils.dart';
 import '../../viewModel/common_viewModel.dart';
+import '../../viewModel/home_viewmodel.dart';
 
 class MyActivitiesPage extends StatefulWidget {
   MyActivitiesPage({super.key, required this.activityListModel});
@@ -26,36 +23,39 @@ class MyActivitiesPage extends StatefulWidget {
 
 class _MyActivitiesPageState extends State<MyActivitiesPage> {
   List<DataGetList>? activityList;
-
   Color get serviceTypeColor => Theme.of(context).primaryColor;
-
   Color get itemTypeColor => Colors.accents[2];
 
-  // List<MyActivityList>? lastActivityList;
+  String selectedActivityType = "All";
+  bool isSelectionMode = false;
+  bool isSearchMode = false;
+  List<num> selectedActivityIds = [];
+  String searchText = "";
+  final TextEditingController _searchController = TextEditingController();
 
-  String selectedActivityType = "";
+  @override
+  void initState() {
+    super.initState();
+    activityList = widget.activityListModel.dataList;
+    inflateList(selectedActivityType);
+  }
 
   List<Map<String, dynamic>> buildChipList(List<String> activityTypes) {
-    // Static first item
     final List<Map<String, dynamic>> chipList = [
       {'label': 'All', 'icon': Icons.apps},
     ];
 
-    // Map activity types to chip format
     final activityChips = activityTypes.map((type) {
       return {'label': type, 'icon': _getIconForType(type)};
     }).toList();
 
-    // Static last items
     final endingChips = [
       {'label': 'Pending', 'icon': Icons.hourglass_empty},
       {'label': 'Approved', 'icon': Icons.check_circle},
     ];
 
-    // Combine all
     chipList.addAll(activityChips);
     chipList.addAll(endingChips);
-
     return chipList;
   }
 
@@ -66,22 +66,70 @@ class _MyActivitiesPageState extends State<MyActivitiesPage> {
       case 'item':
         return Icons.inventory_2;
       default:
-        return Icons.category; // fallback
+        return Icons.category;
     }
   }
 
-  @override
-  void initState() {
-    // TODO: implement initState
-    selectedActivityType = "All";
-    activityList = widget.activityListModel.dataList;
-    inflateList(selectedActivityType);
-    super.initState();
+  List<DataGetList> get filteredList {
+    var list = activityList ?? [];
+    if (searchText.isEmpty) return list;
+
+    return list.where((activity) {
+      final activityId = activity.activityId?.toString() ?? "";
+      final zoneName =
+          activity.selectedZones?.first.zoneName?.toLowerCase() ?? "";
+      final type =
+          activity.activityDetails?.activityType?.toLowerCase() ?? "";
+
+      return activityId.contains(searchText.toLowerCase()) ||
+          zoneName.contains(searchText.toLowerCase()) ||
+          type.contains(searchText.toLowerCase());
+    }).toList();
+  }
+
+  void _mergeActivities() {
+    if (selectedActivityIds.length < 2) {
+      AppUtils.showSnackbar("Select at least 2 activities to merge", context);
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Merge Activities'),
+        content: Text(
+          'Merge ${selectedActivityIds.length} selected activities?\n\nThey will be merged without any condition.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(context);
+              setState(() {
+                for (var id in selectedActivityIds) {
+                  widget.activityListModel.dataList?.removeWhere(
+                    (a) => a.activityId == id,
+                  );
+                }
+                inflateList(selectedActivityType);
+                isSelectionMode = false;
+                selectedActivityIds.clear();
+              });
+              AppUtils.showSnackbar('Activities merged successfully!', context);
+            },
+            child: const Text('Merge'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
+    final kTheme = Theme.of(context);
     final addActViewModel = context.read<CommonViewModel>();
     final chipList = buildChipList(
       addActViewModel.activityTypePopupResponse.data?.dataList
@@ -89,116 +137,150 @@ class _MyActivitiesPageState extends State<MyActivitiesPage> {
               .toList() ??
           [],
     );
+    final listToShow = filteredList;
+
     return Scaffold(
-      appBar: AppBar(title: const Text("My Activities")),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10.0),
-        child: Column(
-          spacing: 10,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Stack(
-                    children: [
-                      /// Scrollable chips
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: List.generate(chipList.length, (index) {
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: getChipWidget(
-                                context,
-                                chipList[index]["label"],
-                                chipList[index]["icon"],
-                              ),
-                            );
-                          }),
-                        ),
-                      ),
-
-                      /// Fade effect
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        bottom: 0,
-                        child: IgnorePointer(
-                          child: Container(
-                            width: 60,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                                colors: [
-                                  Theme.of(
-                                    context,
-                                  ).scaffoldBackgroundColor.withOpacity(0.0),
-                                  Theme.of(
-                                    context,
-                                  ).scaffoldBackgroundColor.withOpacity(0.7),
-                                  Theme.of(context).scaffoldBackgroundColor,
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+      appBar: AppBar(
+        title:
+            isSearchMode
+                ? TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  style: TextStyle(
+                    color: kTheme.colorScheme.onPrimary,
+                    fontSize: 16,
                   ),
-                ),
-
-                /// Filters button
-                TextButton.icon(
-                  onPressed: () {
-                    MyActivitiesFilter().showAsModalBottomSheetTypeSelect(
-                      context,
-                    );
+                  onChanged: (val) {
+                    setState(() {
+                      searchText = val;
+                    });
                   },
-
-                  icon: const Icon(Icons.tune),
-                  label: const Text("Filters"),
-                ),
-              ],
+                  decoration: InputDecoration(
+                    hintText: "Search ID, Zone, or Type...",
+                    hintStyle: TextStyle(
+                      color: kTheme.colorScheme.onPrimary.withOpacity(0.7),
+                    ),
+                    border: InputBorder.none,
+                  ),
+                )
+                : Text(isSelectionMode ? "Select Activities" : "My Activities"),
+        actions: [
+          if (isSearchMode)
+            IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () {
+                setState(() {
+                  isSearchMode = false;
+                  searchText = "";
+                  _searchController.clear();
+                });
+              },
+            )
+          else ...[
+            IconButton(
+              icon: const Icon(Icons.search),
+              onPressed: () {
+                setState(() {
+                  isSearchMode = true;
+                });
+              },
             ),
-            // Row(
-            //   mainAxisAlignment: MainAxisAlignment.end,
-            //   spacing: 5,
-            //   children: [
-            //     TextButton(onPressed: (){
-            //       MyActivitiesFilter().showAsModalBottomSheetTypeSelect(
-            //           context,
-            //       );
-            //     }, child: Text("Filters"))
-            //   ],
-            // ),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                transitionBuilder: (Widget child, Animation<double> animation) {
-                  // You can use a FadeTransition or SlideTransition here
-                  return FadeTransition(opacity: animation, child: child);
+            if (!isSelectionMode &&
+                widget.activityListModel.title != "My Activities")
+              IconButton(
+                icon: const Icon(Icons.merge_type),
+                onPressed: () {
+                  setState(() {
+                    isSelectionMode = true;
+                    selectedActivityIds.clear();
+                  });
                 },
-                child: ListView.separated(
-                  key: ValueKey<String>(selectedActivityType),
-                  itemCount: activityList?.length ?? 1,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final activityDet = activityList?[index];
-                    return ActivityCard(
-                      activityDet: activityDet,
-                      activityTypeTitle: "Activity Type : ",
-                      description: "Budget : ",
-                      color:
-                          (activityDet?.activityDetails?.activityType ?? "") ==
-                              "Item"
-                          ? itemTypeColor
-                          : serviceTypeColor,
-                    );
-                  },
+                tooltip: "Enter Merge Mode",
+              ),
+            if (isSelectionMode)
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    isSelectionMode = false;
+                    selectedActivityIds.clear();
+                  });
+                },
+                child: const Text(
+                  "Cancel",
+                  style: TextStyle(color: Colors.red),
                 ),
               ),
+          ],
+        ],
+      ),
+      floatingActionButton:
+          (isSelectionMode && selectedActivityIds.isNotEmpty)
+              ? FloatingActionButton.extended(
+                onPressed: _mergeActivities,
+                label: Text("Merge (${selectedActivityIds.length})"),
+                icon: const Icon(Icons.merge_type),
+                backgroundColor: Colors.blue,
+              )
+              : null,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: [
+                  ...chipList.map((chip) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: getChipWidget(
+                        context,
+                        chip['label'],
+                        chip['icon'],
+                      ),
+                    );
+                  }),
+                  TextButton.icon(
+                    onPressed: () {
+                      MyActivitiesFilter().showAsModalBottomSheetTypeSelect(
+                        context,
+                      );
+                    },
+                    icon: const Icon(Icons.tune),
+                    label: const Text("Filters"),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: listToShow.isEmpty
+                  ? const Center(child: Text("No activities found."))
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        bool isDesktop = constraints.maxWidth > 800;
+                        return AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 300),
+                          child: RefreshIndicator.adaptive(
+                            onRefresh: () async {
+                              final homeVM = context.read<HomeViewModel>();
+                              await homeVM.callAddActData();
+                              if (homeVM.activityResponse.data != null) {
+                                widget.activityListModel =
+                                    homeVM.activityResponse.data!;
+                                setState(() {
+                                  inflateList(selectedActivityType);
+                                });
+                              }
+                            },
+                            child: isDesktop
+                                ? _buildDesktopTable(listToShow, kTheme)
+                                : _buildMobileList(listToShow, kTheme),
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -206,51 +288,222 @@ class _MyActivitiesPageState extends State<MyActivitiesPage> {
     );
   }
 
+
+  void _navigateToDetails(DataGetList activityDet, Color color) {
+    context.push(
+      AppRoutes.activityDetailsRoute,
+      extra: {
+        'activityDet': activityDet,
+        'color': color,
+        'status': activityDet.status ?? "Pending",
+        'onMerge': (List<num> selectedIds) {
+          // Handle merge from details if needed
+        },
+      },
+    );
+  }
+
+  Widget _buildDesktopTable(List<DataGetList> listToShow, ThemeData kTheme) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.vertical,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: DataTable(
+              showCheckboxColumn: isSelectionMode,
+              headingTextStyle: kTheme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              columns: const [
+            DataColumn(label: Text("ID")),
+            DataColumn(label: Text("Zone & State")),
+            DataColumn(label: Text("City")),
+            DataColumn(label: Text("Type")),
+            DataColumn(label: Text("Budget")),
+            DataColumn(label: Text("Items")),
+            DataColumn(label: Text("Actions")),
+          ],
+          rows: listToShow.map((activityDet) {
+            Color cardColor;
+            if (selectedActivityType == "Pending") {
+              cardColor = Colors.orange;
+            } else if (selectedActivityType == "Approved") {
+              cardColor = Colors.green;
+            } else if (selectedActivityType == "Item") {
+              cardColor = Colors.orange;
+            } else if (selectedActivityType == "Service") {
+              cardColor = Colors.blue;
+            } else {
+              if (activityDet.status == "Approved") {
+                cardColor = Colors.green;
+              } else {
+                cardColor = activityDet.activityDetails?.activityType?.toLowerCase() == "item"
+                    ? Colors.orange
+                    : Colors.blue;
+              }
+            }
+
+            final isSelected = selectedActivityIds.contains(activityDet.activityId);
+
+            return DataRow(
+              selected: isSelected,
+              onSelectChanged: isSelectionMode
+                  ? (val) {
+                      setState(() {
+                        if (val == true) {
+                          selectedActivityIds.add(activityDet.activityId!);
+                        } else {
+                          selectedActivityIds.remove(activityDet.activityId);
+                        }
+                      });
+                    }
+                  : null,
+              cells: [
+                DataCell(
+                  Text(
+                    "#${activityDet.activityId ?? ''}",
+                    style: TextStyle(color: cardColor, fontWeight: FontWeight.bold),
+                  ),
+                  onTap: () {
+                    if (!isSelectionMode) {
+                      _navigateToDetails(activityDet, cardColor);
+                    }
+                  },
+                ),
+                DataCell(Text(
+                  "${activityDet.selectedZones?.first.zoneName ?? ''} - ${activityDet.selectedZones?.first.states?.map((e) => e.stateName).join(', ') ?? ''}",
+                )),
+                DataCell(Text(activityDet.activityDetails?.cityId?.toString() ?? "")),
+                DataCell(Text(activityDet.activityDetails?.activityType ?? "")),
+                DataCell(Text("₹${activityDet.activityDetails?.budget?.toString() ?? '0'}")),
+                DataCell(Text("${activityDet.itemList?.length ?? 0}")),
+                DataCell(
+                  isSelectionMode
+                      ? const SizedBox()
+                      : IconButton(
+                          icon: const Icon(Icons.edit, size: 18),
+                          onPressed: () {
+                            context.push(
+                              AppRoutes.addActivityRoute,
+                              extra: {
+                                "type": "edit",
+                                "activityId": activityDet.activityId,
+                              },
+                            );
+                          },
+                          tooltip: "Edit",
+                        ),
+                ),
+              ],
+            );
+          }).toList(),
+        ),
+      ),
+    ),
+    ),
+    );
+  }
+
+  Widget _buildMobileList(List<DataGetList> listToShow, ThemeData kTheme) {
+    return ListView.separated(
+      key: ValueKey<String>(selectedActivityType),
+      padding: const EdgeInsets.all(16),
+      itemCount: listToShow.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final activityDet = listToShow[index];
+        Color color;
+        if (selectedActivityType == "Pending") {
+          color = Colors.orange;
+        } else if (selectedActivityType == "Approved") {
+          color = Colors.green;
+        } else if (selectedActivityType == "Item") {
+          color = Colors.orange;
+        } else if (selectedActivityType == "Service") {
+          color = Colors.blue;
+        } else {
+          if (activityDet.status == "Approved") {
+            color = Colors.green;
+          } else {
+            color = activityDet.activityDetails?.activityType?.toLowerCase() == "item"
+                ? Colors.orange
+                : Colors.blue;
+          }
+        }
+        return InkWell(
+          onTap: () {
+            if (isSelectionMode) {
+              setState(() {
+                if (selectedActivityIds.contains(activityDet.activityId)) {
+                  selectedActivityIds.remove(activityDet.activityId);
+                } else {
+                  selectedActivityIds.add(activityDet.activityId!);
+                }
+              });
+            } else {
+              _navigateToDetails(activityDet, color);
+            }
+          },
+          child: ActivityCard(
+            activityDet: activityDet,
+            color: color,
+            selectionMode: isSelectionMode,
+            isSelected: selectedActivityIds.contains(activityDet.activityId),
+            onSelected: (val) {
+              setState(() {
+                if (val == true) {
+                  selectedActivityIds.add(activityDet.activityId!);
+                } else {
+                  selectedActivityIds.remove(activityDet.activityId);
+                }
+              });
+            },
+          ),
+        );
+      },
+    );
+  }
+
   ActionChip getChipWidget(BuildContext context, String text, IconData icon) {
     final kTheme = Theme.of(context);
-    final inactiveColor = kTheme
-        .colorScheme
-        .inverseSurface; //text!="All"?text=="Item"?itemTypeColor:serviceTypeColor:kTheme.colorScheme.inverseSurface;
-    final activeColor = text != "All"
-        ? text == "Item"
-              ? itemTypeColor
-              : serviceTypeColor
-        : kTheme.colorScheme.primary;
+    final inactiveColor = kTheme.colorScheme.inverseSurface;
+    Color activeColor;
+    if (text == "Pending" || text == "Item") {
+      activeColor = Colors.orange;
+    } else if (text == "Approved") {
+      activeColor = Colors.green;
+    } else if (text == "Service") {
+      activeColor = Colors.blue;
+    } else {
+      activeColor = kTheme.colorScheme.primary;
+    }
     final isTextSame = text == selectedActivityType;
 
     return ActionChip(
-      // materialTapTargetSize: MaterialTapTargetSize.shrinkWrap, // removes extra height
       visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
-      // compact
       padding: const EdgeInsets.symmetric(horizontal: 6),
       labelPadding: const EdgeInsets.symmetric(horizontal: 4),
       avatar: Icon(
         icon,
-        color: isTextSame ? activeColor : inactiveColor,
-        size: 15,
+        color: isTextSame ? Colors.white : inactiveColor.withAlpha(150),
+        size: 16,
       ),
-
       label: Text(
         text,
-        style: kTheme.textTheme.labelSmall?.copyWith(
-          fontWeight: isTextSame ? FontWeight.w900 : FontWeight.w500,
-          color: isTextSame ? activeColor : inactiveColor,
+        style: TextStyle(
+          fontSize: 12,
+          color: isTextSame ? Colors.white : inactiveColor.withAlpha(150),
+          fontWeight: isTextSame ? FontWeight.bold : FontWeight.normal,
         ),
       ),
-
-      elevation: 3,
-
       onPressed: () {
-        selectedActivityType = text;
         setState(() {
+          selectedActivityType = text;
           inflateList(text);
         });
       },
-
-      backgroundColor: isTextSame
-          ? activeColor.withAlpha(30)
-          : kTheme.colorScheme.surface,
-
+      backgroundColor: isTextSame ? activeColor : inactiveColor.withAlpha(0),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
@@ -262,31 +515,35 @@ class _MyActivitiesPageState extends State<MyActivitiesPage> {
   }
 
   void inflateList(String text) {
-    activityList = text == "All"
-        ? widget.activityListModel.dataList
-        : widget.activityListModel.dataList
-              ?.where(
-                (element) => element.activityDetails?.activityType == text,
-              )
+    var rawList = widget.activityListModel.dataList ?? [];
+    if (text == "All") {
+      activityList = rawList;
+    } else if (text == "Pending" || text == "Approved") {
+      activityList = rawList.where((e) => e.status == text).toList();
+    } else {
+      activityList =
+          rawList
+              .where((e) => e.activityDetails?.activityType == text)
               .toList();
-    print("activity Type - ${text} ====   List - ${activityList}");
+    }
   }
 }
 
 class ActivityCard extends StatefulWidget {
-  final DataGetList? activityDet;
+  final DataGetList activityDet;
+  final Color color;
+  final bool selectionMode;
+  final bool isSelected;
+  final ValueChanged<bool?>? onSelected;
 
   const ActivityCard({
     super.key,
-    this.activityDet,
-    required this.description,
-    required this.activityTypeTitle,
+    required this.activityDet,
     required this.color,
+    this.selectionMode = false,
+    this.isSelected = false,
+    this.onSelected,
   });
-
-  final String activityTypeTitle;
-  final String description;
-  final Color color;
 
   @override
   State<ActivityCard> createState() => _ActivityCardState();
@@ -297,10 +554,10 @@ class _ActivityCardState extends State<ActivityCard> {
 
   @override
   Widget build(BuildContext context) {
-    final items = widget.activityDet?.itemList ?? [];
-
+    final items = widget.activityDet.itemList ?? [];
     final visibleCount = showAllItems ? items.length : 1;
     final kTheme = Theme.of(context);
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -312,167 +569,123 @@ class _ActivityCardState extends State<ActivityCard> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        // color: Theme
-        //     .of(context)
-        //     .colorScheme
-        //     .primary
-        //     .withAlpha(50),
         borderRadius: BorderRadius.circular(12),
+        border:
+            widget.isSelected
+                ? Border.all(color: kTheme.colorScheme.primary, width: 2)
+                : null,
       ),
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
             children: [
-              /// Location
-              Wrap(
-                spacing: 5,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Icon(
-                    Icons.location_on_rounded,
-                    size: 20,
-                    color: widget.color,
-                  ),
-                  Text(
-                    "${widget.activityDet?.selectedZones?.first.zoneName ?? ""}",
-                    style: kTheme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  Text(
-                    " | ${widget.activityDet?.selectedZones?.first.states?.map((e) => e.stateName).join(", ") ?? ""} | ",
-                    style: kTheme.textTheme.labelSmall,
-                  ),
-                  Text(
-                    widget.activityDet?.activityDetails?.cityId?.toString() ??
-                        "",
-                    style: kTheme.textTheme.labelSmall,
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 6),
-
-              /// Activity info
-              // Row(
-              //   crossAxisAlignment: CrossAxisAlignment.start,
-              //   mainAxisSize: MainAxisSize.min,
-              //   children: [
-              //     Text("${activityDet?.type} | "),
-              //     Expanded(child: getChild(context, description, activityDet?.budget ?? "")),
-              //   ],
-              // ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Expanded(
-                    child: getChild(
-                      context,
-                      widget.activityTypeTitle,
-                      widget.activityDet?.activityDetails?.activityType ?? "",
-                    ),
-                  ),
-                  Expanded(
-                    child: getChild(
-                      context,
-                      widget.description,
-                      widget.activityDet?.activityDetails?.budget?.toString() ??
-                          "",
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 8),
-
-              /// Items
-              ...List.generate(visibleCount, (itemIndex) {
-                final itemList = items[itemIndex];
-
-                return ActivityItemCard(
-                  itemList: itemList,
-                  itemCodeTitle: "Code : ",
-                  itemDescriptionTitle: "Description : ",
-                  itemQuantityTitle: "Quantity : ",
-                  itemLocationTitle: "Location : ",
-                  itemUamTitle: "UOM : ",
-                  actType:
-                      widget.activityDet?.activityDetails?.activityType ?? "",
-                  color: widget.color,
-                );
-              }),
-              if ((items.length ?? 1) > 1)
-                Column(
-                  mainAxisSize: MainAxisSize.min,
+              Expanded(
+                child: Wrap(
+                  spacing: 5,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    SizedBox(height: 5),
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          showAllItems = !showAllItems;
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
-                          color: kTheme.colorScheme.inverseSurface.withAlpha(
-                            10,
-                          ),
-                        ),
-                        child: Center(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Text(
-                                showAllItems
-                                    ? "Show less"
-                                    : "Show ${(items.length ?? 1) - 1} more...",
-                                style: kTheme.textTheme.displaySmall?.copyWith(
-                                  color: widget.color,
-                                  // fontWeight: FontWeight.w00,
-                                ),
-                              ),
-                              Icon(
-                                showAllItems
-                                    ? Icons.keyboard_arrow_up
-                                    : Icons.keyboard_arrow_down,
-                                color: widget.color,
-                                size: 15,
-                              ),
-                            ],
-                          ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: widget.color.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: widget.color.withOpacity(0.3)),
+                      ),
+                      child: Text(
+                        "#${widget.activityDet.activityId ?? ""}",
+                        style: kTheme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: widget.color,
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.location_on_rounded,
+                      size: 18,
+                      color: widget.color,
+                    ),
+                    Text(
+                      "${widget.activityDet.selectedZones?.first.zoneName ?? ""}",
+                      style: kTheme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      " | ${widget.activityDet.selectedZones?.first.states?.map((e) => e.stateName).join(", ") ?? ""} | ",
+                      style: kTheme.textTheme.labelSmall,
+                    ),
+                    Text(
+                      widget.activityDet.activityDetails?.cityId?.toString() ??
+                          "",
+                      style: kTheme.textTheme.labelSmall,
+                    ),
                   ],
+                ),
+              ),
+              if (widget.selectionMode)
+                Checkbox(
+                  value: widget.isSelected,
+                  onChanged: widget.onSelected,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                )
+              else
+                IconButton(
+                  icon: const Icon(Icons.edit, size: 18),
+                  onPressed: () {
+                    context.push(
+                      AppRoutes.addActivityRoute,
+                      extra: {
+                        "type": "edit",
+                        "activityId": widget.activityDet.activityId,
+                      },
+                    );
+                  },
                 ),
             ],
           ),
-          Positioned(
-            top: 0,
-            right: 0,
-            child: InkWell(
-              onTap: () {
-                context.push(
-                  AppRoutes.addActivityRoute,
-                  extra: {
-                    "type": "edit",
-                    "activityId": widget.activityDet?.activityId,
-                  },
-                );
-              },
-              customBorder: CircleBorder(),
-              child: Padding(
-                padding: const EdgeInsets.all(5.0),
-                child: Icon(Icons.edit, size: 15),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: getChild(
+                  context,
+                  "Type: ",
+                  widget.activityDet.activityDetails?.activityType ?? "",
+                ),
+              ),
+              Expanded(
+                child: getChild(
+                  context,
+                  "Budget: ",
+                  widget.activityDet.activityDetails?.budget?.toString() ?? "",
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...List.generate(visibleCount, (index) {
+            final item = items[index];
+            return ActivityItemCard(
+              itemList: item,
+              actType: widget.activityDet.activityDetails?.activityType ?? "",
+              color: widget.color,
+            );
+          }),
+          if (items.length > 1)
+            TextButton(
+              onPressed: () => setState(() => showAllItems = !showAllItems),
+              child: Text(
+                showAllItems ? "Show less" : "Show ${items.length - 1} more...",
+                style: TextStyle(color: widget.color, fontSize: 12),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -482,16 +695,20 @@ class _ActivityCardState extends State<ActivityCard> {
     final kTheme = Theme.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
-      // mainAxisAlignment: MainAxisAlignment.start,
       children: [
         Text(
           title,
           style: kTheme.textTheme.labelSmall?.copyWith(
             color: kTheme.colorScheme.inverseSurface.withAlpha(150),
           ),
-          maxLines: 2,
         ),
-        Expanded(child: Text("$value ", style: kTheme.textTheme.labelSmall)),
+        Expanded(
+          child: Text(
+            value,
+            style: kTheme.textTheme.labelSmall,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
   }
@@ -499,22 +716,12 @@ class _ActivityCardState extends State<ActivityCard> {
 
 class ActivityItemCard extends StatelessWidget {
   final ItemGetList itemList;
-  final String itemCodeTitle;
-  final String itemDescriptionTitle;
-  final String itemQuantityTitle;
-  final String itemLocationTitle;
-  final String itemUamTitle;
   final String actType;
   final Color color;
 
   const ActivityItemCard({
     super.key,
     required this.itemList,
-    required this.itemCodeTitle,
-    required this.itemDescriptionTitle,
-    required this.itemQuantityTitle,
-    required this.itemLocationTitle,
-    required this.itemUamTitle,
     required this.actType,
     required this.color,
   });
@@ -523,114 +730,59 @@ class ActivityItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final kTheme = Theme.of(context);
     return Container(
-      // elevation: 5,
-      margin: EdgeInsets.symmetric(vertical: 3),
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: kTheme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
         boxShadow: [
           BoxShadow(
-            color: kTheme.colorScheme.inverseSurface.withAlpha(40),
-            blurRadius: 4,
-            spreadRadius: 1.4,
-            offset: Offset(0, 3),
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 2,
+            offset: const Offset(0, 1),
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(10.0),
-        child: Column(
-          children: <Widget>[
-            if (actType == "Item")
-              getChildFromList(
-                context,
-                itemCodeTitle,
-                itemList.itemCode ?? "",
-                color,
-              ),
-            getChildFromList(
-              context,
-              itemDescriptionTitle,
-              itemList.itemDescription ?? "",
-              color,
-            ),
-            getChildFromList(
-              context,
-              itemQuantityTitle,
-              itemList.quantity?.toString() ?? "",
-              color,
-            ),
-            Row(
-              children: [
-                if (actType == "Item")
-                  Expanded(
-                    child: getChildFromList(
-                      context,
-                      itemLocationTitle,
-                      itemList.deposByState
-                              ?.map((e) => e.stateName)
-                              .join(", ") ??
-                          "",
-                      color,
-                    ),
-                  ),
-                Expanded(
-                  child: getChildFromList(
-                    context,
-                    itemUamTitle,
-                    itemList.uom ?? "",
-                    color,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+      child: Column(
+        children: [
+          if (actType == "Item")
+            _row(context, "Code:", itemList.itemCode ?? "", true),
+          _row(context, "Desc:", itemList.itemDescription ?? "", false),
+          Row(
+            children: [
+              Expanded(child: _row(context, "Qty:", "${itemList.quantity}", false)),
+              Expanded(child: _row(context, "UOM:", itemList.uom ?? "", false)),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Row getChildFromList(
-    BuildContext context,
-    String title,
-    String value,
-    Color color,
-  ) {
+  Widget _row(BuildContext context, String t, String v, bool highlight) {
     final kTheme = Theme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 5,
-      children: [
-        !title.contains("Code")
-            ? Text(
-                title,
-                style: kTheme.textTheme.labelSmall?.copyWith(
-                  color: Colors.grey,
-                ),
-                maxLines: 2,
-              )
-            : Container(
-                padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                decoration: BoxDecoration(
-                  color: color.withAlpha(50),
-                  borderRadius: BorderRadius.circular(7),
-                ),
-                child: Row(
-                  spacing: 5,
-                  children: [
-                    Icon(Icons.code, size: 15, color: color),
-                    Text(
-                      "Code",
-                      style: kTheme.textTheme.bodySmall?.copyWith(
-                        color: kTheme.colorScheme.inverseSurface.withAlpha(150),
-                      ),
-                      maxLines: 2,
-                    ),
-                  ],
-                ),
-              ),
-        Expanded(child: Text("$value ", style: kTheme.textTheme.labelSmall)),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Text(
+            t,
+            style: TextStyle(
+              fontSize: 10,
+              color: highlight ? color : Colors.grey,
+              fontWeight: highlight ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              v,
+              style: const TextStyle(fontSize: 10),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

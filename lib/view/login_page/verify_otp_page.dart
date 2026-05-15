@@ -372,44 +372,7 @@ class _VerifyOtpPageState extends State<VerifyOtpPage>
                                           // Auto-Submit Behavior
                                           if (_otp.length == 4 &&
                                               !loginVM.isLoading) {
-                                            try {
-                                              FocusScope.of(context).unfocus();
-                                              final success = await context
-                                                  .read<LoginViewModel>()
-                                                  .verifyOtp(_otp);
-                                              if (success && context.mounted) {
-                                                context.go(AppRoutes.homeRoute);
-                                              } else if (context.mounted) {
-                                                ScaffoldMessenger.of(
-                                                  context,
-                                                ).showSnackBar(
-                                                  const SnackBar(
-                                                    content: Text(
-                                                      "Invalid OTP, please try again.",
-                                                    ),
-                                                  ),
-                                                );
-                                                for (var c in _controllers) {
-                                                  c.clear();
-                                                }
-                                                _focusNodes[0].requestFocus();
-                                                setState(() {});
-                                              }
-                                            } catch (e) {
-                                              if (context.mounted) {
-                                                ScaffoldMessenger.of(
-                                                  context,
-                                                ).showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(e.toString()),
-                                                    backgroundColor: Colors.red
-                                                        .withOpacity(0.8),
-                                                    behavior: SnackBarBehavior
-                                                        .floating,
-                                                  ),
-                                                );
-                                              }
-                                            }
+                                            await submitOtp(context);
                                           }
                                         },
                                       ),
@@ -447,38 +410,39 @@ class _VerifyOtpPageState extends State<VerifyOtpPage>
                                         (loginVM.isLoading || _otp.length != 4)
                                         ? null
                                         : () async {
-                                            try {
-                                              final success = await context
-                                                  .read<LoginViewModel>()
-                                                  .verifyOtp(_otp);
-                                              if (success && context.mounted) {
-                                                context.go(AppRoutes.homeRoute);
-                                              } else if (context.mounted) {
-                                                ScaffoldMessenger.of(
-                                                  context,
-                                                ).showSnackBar(
-                                                  const SnackBar(
-                                                    content: Text(
-                                                      "Invalid OTP, please try again.",
-                                                    ),
-                                                  ),
-                                                );
-                                              }
-                                            } catch (e) {
-                                              if (context.mounted) {
-                                                ScaffoldMessenger.of(
-                                                  context,
-                                                ).showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(e.toString()),
-                                                    backgroundColor: Colors.red
-                                                        .withOpacity(0.8),
-                                                    behavior: SnackBarBehavior
-                                                        .floating,
-                                                  ),
-                                                );
-                                              }
-                                            }
+                                      submitOtp(context);
+                                            // try {
+                                            //   final success = await context
+                                            //       .read<LoginViewModel>()
+                                            //       .verifyOtp(_otp);
+                                            //   if (success && context.mounted) {
+                                            //     context.go(AppRoutes.homeRoute);
+                                            //   } else if (context.mounted) {
+                                            //     ScaffoldMessenger.of(
+                                            //       context,
+                                            //     ).showSnackBar(
+                                            //       const SnackBar(
+                                            //         content: Text(
+                                            //           "Invalid OTP, please try again.",
+                                            //         ),
+                                            //       ),
+                                            //     );
+                                            //   }
+                                            // } catch (e) {
+                                            //   if (context.mounted) {
+                                            //     ScaffoldMessenger.of(
+                                            //       context,
+                                            //     ).showSnackBar(
+                                            //       SnackBar(
+                                            //         content: Text(e.toString()),
+                                            //         backgroundColor: Colors.red
+                                            //             .withOpacity(0.8),
+                                            //         behavior: SnackBarBehavior
+                                            //             .floating,
+                                            //       ),
+                                            //     );
+                                            //   }
+                                            // }
                                           },
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: theme.primaryColor,
@@ -526,5 +490,47 @@ class _VerifyOtpPageState extends State<VerifyOtpPage>
         ],
       ),
     );
+  }
+
+  Future<void> submitOtp(BuildContext context) async {
+    try {
+      FocusScope.of(context).unfocus();
+      final success = await context
+          .read<LoginViewModel>()
+          .verifyOtp(_otp);
+      print("success -- $success");
+      if (success && context.mounted) {
+        context.go(AppRoutes.homeRoute);
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(
+          const SnackBar(
+            content: Text(
+              "Invalid OTP, please try again.",
+            ),
+          ),
+        );
+        for (var c in _controllers) {
+          c.clear();
+        }
+        _focusNodes[0].requestFocus();
+        setState(() {});
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: Colors.red
+                .withOpacity(0.8),
+            behavior: SnackBarBehavior
+                .floating,
+          ),
+        );
+      }
+    }
   }
 }

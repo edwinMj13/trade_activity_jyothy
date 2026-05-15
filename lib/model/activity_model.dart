@@ -44,6 +44,6 @@ class ActivityFormModel {
 
   @override
   String toString() {
-    return "ActivityFormModel(zones: ${zone?.map((e) => e.dropDownValue).toList()},states: ${state?.map((e) => e.dropDownValue).toList()},city: $city,activityType: ${activityType?.dropDownValue},tentativeBudget: $tentativeBudget,attachmentPath: $attachmentPath)";
+    return "ActivityFormModel(zones: $zone,states: $state,city: $city,activityType: ${activityType?.dropDownValue},tentativeBudget: $tentativeBudget,attachmentPath: $attachmentPath)";
   }
 }

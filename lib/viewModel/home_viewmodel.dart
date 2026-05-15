@@ -27,7 +27,7 @@ class HomeViewModel extends ChangeNotifier{
         activityId: activityId,
       );
       if(response.result==1){
-        setActivityResponse(ApiResponse.completed(response));
+        setActivityResponse(ApiResponse.completed(myActivities));
       }else{
         setActivityResponse(ApiResponse.error(response.remarks));
       }

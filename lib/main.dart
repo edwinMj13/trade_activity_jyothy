@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:responsive_framework/responsive_framework.dart';
+import 'package:trade_activity/data/local/db/data_box_key.dart';
 import 'package:trade_activity/res/app_theme.dart';
 import 'package:trade_activity/utils/routes/app_routes.dart';
 import 'package:trade_activity/viewModel/add_activity_viewModel.dart';
@@ -11,6 +12,8 @@ import 'package:trade_activity/viewModel/common_viewModel.dart';
 import 'package:trade_activity/viewModel/custom_list_add_item_widget_provider.dart';
 import 'package:trade_activity/viewModel/home_viewmodel.dart';
 import 'package:trade_activity/viewModel/nav_viewModel.dart';
+import 'package:trade_activity/viewModel/pending_activities_viewmodel.dart';
+import 'package:trade_activity/viewModel/profile_view_model.dart';
 import 'package:trade_activity/viewModel/theme_viewModel.dart';
 
 import 'package:trade_activity/viewModel/login_viewModel.dart';
@@ -28,14 +31,8 @@ void main() async {
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   final dbClient = DbClient();
-  
-  // Try to get userId if logged in
-  final userData = dbClient.getData(
-    boxName: DataBoxes.userBox,
-    boxkey: "currentUser",
-  );
-  
-  final apiRepository = ApiRepository(userId: userData?.userID);
+
+  final apiRepository = ApiRepository(dbClient: dbClient);
 
   runApp(
     MultiProvider(
@@ -59,6 +56,8 @@ void main() async {
         ChangeNotifierProvider(create: (_) => NavViewModel()),
         ChangeNotifierProvider(create: (_) => ThemeViewModel()),
         ChangeNotifierProvider(create: (_) => HomeViewModel(apiRepository: apiRepository)),
+        ChangeNotifierProvider(create: (_) => PendingActivitiesViewModel(apiRepository)),
+        ChangeNotifierProvider(create: (_) => ProfileViewModel(dbClient: dbClient)),
       ],
       child: const MyApp(),
     ),

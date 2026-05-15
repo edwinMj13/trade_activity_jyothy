@@ -1,82 +1,85 @@
-import '../data/local/hardcode_data.dart';
-
 class GetAllActivityResponseModel {
-  GetAllActivityResponseModel({this.result, this.remarks, this.dataList});
+  GetAllActivityResponseModel({
+    this.result,
+    this.remarks,
+    this.dataList,
+    this.title,
+  });
 
   GetAllActivityResponseModel.fromJson(dynamic json) {
-    result = json['Result'];
-    remarks = json['Remarks'];
-    if (json['DataList'] != null) {
+    result = json['result'];
+    remarks = json['remarks'];
+    if (json['dataList'] != null) {
       dataList = [];
-      json['DataList'].forEach((v) {
+      json['dataList'].forEach((v) {
         dataList?.add(DataGetList.fromJson(v));
       });
     }
   }
   num? result;
   String? remarks;
+  String? title;
   List<DataGetList>? dataList;
-  GetAllActivityResponseModel copyWith({
-    num? result,
+  GetAllActivityResponseModel copyWith({  num? result,
     String? remarks,
+    String? title,
     List<DataGetList>? dataList,
-  }) => GetAllActivityResponseModel(
-    result: result ?? this.result,
+  }) => GetAllActivityResponseModel(  result: result ?? this.result,
     remarks: remarks ?? this.remarks,
+    title: title ?? this.title,
     dataList: dataList ?? this.dataList,
   );
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
-    map['Result'] = result;
-    map['Remarks'] = remarks;
+    map['result'] = result;
+    map['remarks'] = remarks;
     if (dataList != null) {
-      map['DataList'] = dataList?.map((v) => v.toJson()).toList();
+      map['dataList'] = dataList?.map((v) => v.toJson()).toList();
     }
     return map;
   }
+
 }
 
 class DataGetList {
   DataGetList({
     this.activityId,
     this.userId,
+    this.status,
     this.activityDetails,
     this.selectedZones,
-    this.itemList,
-  });
+    this.itemList,});
 
   DataGetList.fromJson(dynamic json) {
-    activityId = json['ActivityId'];
-    userId = json['UserId'];
-    activityDetails = json['ActivityDetails'] != null
-        ? ActivityGetDetails.fromJson(json['ActivityDetails'])
-        : null;
-    if (json['SelectedZones'] != null) {
+    activityId = json['activityId'];
+    userId = json['userId'];
+    status = json['status'];
+    activityDetails = json['activityDetails'] != null ? ActivityGetDetails.fromJson(json['activityDetails']) : null;
+    if (json['selectedZones'] != null) {
       selectedZones = [];
-      json['SelectedZones'].forEach((v) {
+      json['selectedZones'].forEach((v) {
         selectedZones?.add(SelectedZones.fromJson(v));
       });
     }
-    if (json['ItemList'] != null) {
+    if (json['itemList'] != null) {
       itemList = [];
-      json['ItemList'].forEach((v) {
+      json['itemList'].forEach((v) {
         itemList?.add(ItemGetList.fromJson(v));
       });
     }
   }
   num? activityId;
   num? userId;
+  String? status;
   ActivityGetDetails? activityDetails;
   List<SelectedZones>? selectedZones;
   List<ItemGetList>? itemList;
-  DataGetList copyWith({
-    num? activityId,
+  DataGetList copyWith({  num? activityId,
     num? userId,
     ActivityGetDetails? activityDetails,
     List<SelectedZones>? selectedZones,
     List<ItemGetList>? itemList,
-  }) => DataGetList(
-    activityId: activityId ?? this.activityId,
+  }) => DataGetList(  activityId: activityId ?? this.activityId,
     userId: userId ?? this.userId,
     activityDetails: activityDetails ?? this.activityDetails,
     selectedZones: selectedZones ?? this.selectedZones,
@@ -84,19 +87,21 @@ class DataGetList {
   );
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
-    map['ActivityId'] = activityId;
-    map['UserId'] = userId;
+    map['activityId'] = activityId;
+    map['userId'] = userId;
+    map['status'] = status;
     if (activityDetails != null) {
-      map['ActivityDetails'] = activityDetails?.toJson();
+      map['activityDetails'] = activityDetails?.toJson();
     }
     if (selectedZones != null) {
-      map['SelectedZones'] = selectedZones?.map((v) => v.toJson()).toList();
+      map['selectedZones'] = selectedZones?.map((v) => v.toJson()).toList();
     }
     if (itemList != null) {
-      map['ItemList'] = itemList?.map((v) => v.toJson()).toList();
+      map['itemList'] = itemList?.map((v) => v.toJson()).toList();
     }
     return map;
   }
+
 }
 
 class ItemGetList {
@@ -109,18 +114,27 @@ class ItemGetList {
     this.uom,
     this.field1,
     this.depoIds,
-    this.deposByState,
-  });
+    this.brands,
+    this.specificationText,
+    this.specificationAttachments,
+    this.artworkNeeded,
+    this.multipleArtworkNeeded,
+    this.deposByState,});
 
   ItemGetList.fromJson(dynamic json) {
-    itemId = json['ItemId'];
-    itemCodeId = json['ItemCodeId'];
-    itemCode = json['ItemCode'];
-    itemDescription = json['ItemDescription'];
-    quantity = json['Quantity'];
-    uom = json['Uom'];
-    field1 = json['Field1'];
+    itemId = json['itemId'];
+    itemCodeId = json['itemCodeId'];
+    itemCode = json['itemCode'];
+    itemDescription = json['itemDescription'];
+    quantity = json['quantity'];
+    uom = json['uom'];
+    field1 = json['field1'];
     depoIds = json['depoIds'] != null ? json['depoIds'].cast<num>() : [];
+    brands = json['brands'] != null ? json['brands'].cast<num>() : [];
+    specificationText = json['specificationText'];
+    specificationAttachments = json['specificationAttachments'];
+    artworkNeeded = json['artworkNeeded'];
+    multipleArtworkNeeded = json['multipleArtworkNeeded'];
     if (json['deposByState'] != null) {
       deposByState = [];
       json['deposByState'].forEach((v) {
@@ -134,21 +148,29 @@ class ItemGetList {
   String? itemDescription;
   num? quantity;
   String? uom;
-  String? field1;
+  dynamic field1;
   List<num>? depoIds;
+  List<num>? brands;
+  dynamic specificationText;
+  dynamic specificationAttachments;
+  bool? artworkNeeded;
+  dynamic multipleArtworkNeeded;
   List<DeposByState>? deposByState;
-  ItemGetList copyWith({
-    num? itemId,
+  ItemGetList copyWith({  num? itemId,
     num? itemCodeId,
     String? itemCode,
     String? itemDescription,
     num? quantity,
     String? uom,
-    String? field1,
+    dynamic field1,
     List<num>? depoIds,
+    List<num>? brands,
+    dynamic specificationText,
+    dynamic specificationAttachments,
+    bool? artworkNeeded,
+    dynamic multipleArtworkNeeded,
     List<DeposByState>? deposByState,
-  }) => ItemGetList(
-    itemId: itemId ?? this.itemId,
+  }) => ItemGetList(  itemId: itemId ?? this.itemId,
     itemCodeId: itemCodeId ?? this.itemCodeId,
     itemCode: itemCode ?? this.itemCode,
     itemDescription: itemDescription ?? this.itemDescription,
@@ -156,31 +178,45 @@ class ItemGetList {
     uom: uom ?? this.uom,
     field1: field1 ?? this.field1,
     depoIds: depoIds ?? this.depoIds,
+    brands: brands ?? this.brands,
+    specificationText: specificationText ?? this.specificationText,
+    specificationAttachments: specificationAttachments ?? this.specificationAttachments,
+    artworkNeeded: artworkNeeded ?? this.artworkNeeded,
+    multipleArtworkNeeded: multipleArtworkNeeded ?? this.multipleArtworkNeeded,
     deposByState: deposByState ?? this.deposByState,
   );
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
-    map['ItemId'] = itemId;
-    map['ItemCodeId'] = itemCodeId;
-    map['ItemCode'] = itemCode;
-    map['ItemDescription'] = itemDescription;
-    map['Quantity'] = quantity;
-    map['Uom'] = uom;
-    map['Field1'] = field1;
+    map['itemId'] = itemId;
+    map['itemCodeId'] = itemCodeId;
+    map['itemCode'] = itemCode;
+    map['itemDescription'] = itemDescription;
+    map['quantity'] = quantity;
+    map['uom'] = uom;
+    map['field1'] = field1;
     map['depoIds'] = depoIds;
+    map['brands'] = brands;
+    map['specificationText'] = specificationText;
+    map['specificationAttachments'] = specificationAttachments;
+    map['artworkNeeded'] = artworkNeeded;
+    map['multipleArtworkNeeded'] = multipleArtworkNeeded;
     if (deposByState != null) {
       map['deposByState'] = deposByState?.map((v) => v.toJson()).toList();
     }
     return map;
   }
+
 }
 
 class DeposByState {
-  DeposByState({this.stateId, this.stateName, this.depos});
+  DeposByState({
+    this.stateId,
+    this.stateName,
+    this.depos,});
 
   DeposByState.fromJson(dynamic json) {
-    stateId = json['StateId'];
-    stateName = json['StateName'];
+    stateId = json['stateId'];
+    stateName = json['stateName'];
     if (json['depos'] != null) {
       depos = [];
       json['depos'].forEach((v) {
@@ -191,54 +227,62 @@ class DeposByState {
   num? stateId;
   String? stateName;
   List<Depos>? depos;
-  DeposByState copyWith({
-    num? stateId,
+  DeposByState copyWith({  num? stateId,
     String? stateName,
     List<Depos>? depos,
-  }) => DeposByState(
-    stateId: stateId ?? this.stateId,
+  }) => DeposByState(  stateId: stateId ?? this.stateId,
     stateName: stateName ?? this.stateName,
     depos: depos ?? this.depos,
   );
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
-    map['StateId'] = stateId;
-    map['StateName'] = stateName;
+    map['stateId'] = stateId;
+    map['stateName'] = stateName;
     if (depos != null) {
       map['depos'] = depos?.map((v) => v.toJson()).toList();
     }
     return map;
   }
+
 }
 
 class Depos {
-  Depos({this.depoId, this.depoName});
+  Depos({
+    this.depoId,
+    this.depoName,});
 
   Depos.fromJson(dynamic json) {
-    depoId = json['DepoId'];
-    depoName = json['DepoName'];
+    depoId = json['depoId'];
+    depoName = json['depoName'];
   }
   num? depoId;
   String? depoName;
-  Depos copyWith({num? depoId, String? depoName}) =>
-      Depos(depoId: depoId ?? this.depoId, depoName: depoName ?? this.depoName);
+  Depos copyWith({  num? depoId,
+    String? depoName,
+  }) => Depos(  depoId: depoId ?? this.depoId,
+    depoName: depoName ?? this.depoName,
+  );
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
-    map['DepoId'] = depoId;
-    map['DepoName'] = depoName;
+    map['depoId'] = depoId;
+    map['depoName'] = depoName;
     return map;
   }
+
 }
 
 class SelectedZones {
-  SelectedZones({this.zoneId, this.zoneName, this.states});
+  SelectedZones({
+    this.zoneId,
+    this.zoneName,
+    this.states,});
 
   SelectedZones.fromJson(dynamic json) {
-    zoneId = json['ZoneId'];
-    zoneName = json['ZoneName'];
-    if (json['States'] != null) {
+    zoneId = json['zoneId'];
+    zoneName = json['zoneName'];
+    if (json['states'] != null) {
       states = [];
-      json['States'].forEach((v) {
+      json['states'].forEach((v) {
         states?.add(States.fromJson(v));
       });
     }
@@ -246,44 +290,58 @@ class SelectedZones {
   num? zoneId;
   String? zoneName;
   List<States>? states;
-  SelectedZones copyWith({
-    num? zoneId,
+  SelectedZones copyWith({  num? zoneId,
     String? zoneName,
     List<States>? states,
-  }) => SelectedZones(
-    zoneId: zoneId ?? this.zoneId,
+  }) => SelectedZones(  zoneId: zoneId ?? this.zoneId,
     zoneName: zoneName ?? this.zoneName,
     states: states ?? this.states,
   );
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
-    map['ZoneId'] = zoneId;
-    map['ZoneName'] = zoneName;
+    map['zoneId'] = zoneId;
+    map['zoneName'] = zoneName;
     if (states != null) {
-      map['States'] = states?.map((v) => v.toJson()).toList();
+      map['states'] = states?.map((v) => v.toJson()).toList();
     }
     return map;
   }
+  @override
+  String toString() {
+    return 'SelectedZones('
+        'zoneId: $zoneId, '
+        'zoneName: $zoneName, '
+        'states: ${states?.map((e) => e.toString()).toList()}'
+        ')';
+  }
+
 }
 
 class States {
-  States({this.stateId, this.stateName});
+  States({
+    this.stateId,
+    this.stateName,});
 
   States.fromJson(dynamic json) {
-    stateId = json['StateId'];
-    stateName = json['StateName'];
+    stateId = json['stateId'];
+    stateName = json['stateName'];
   }
   num? stateId;
   String? stateName;
-  States copyWith({num? stateId, String? stateName}) => States(
-    stateId: stateId ?? this.stateId,
+  States copyWith({  num? stateId,
+    String? stateName,
+  }) => States(  stateId: stateId ?? this.stateId,
     stateName: stateName ?? this.stateName,
   );
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
-    map['StateId'] = stateId;
-    map['StateName'] = stateName;
+    map['stateId'] = stateId;
+    map['stateName'] = stateName;
     return map;
+  }
+  @override
+  String toString() {
+    return 'States(stateId: $stateId, stateName: $stateName)';
   }
 }
 
@@ -297,19 +355,18 @@ class ActivityGetDetails {
     this.attachmentPath,
     this.field1,
     this.field2,
-    this.field3,
-  });
+    this.field3,});
 
   ActivityGetDetails.fromJson(dynamic json) {
     zoneIds = json['zoneIds'] != null ? json['zoneIds'].cast<num>() : [];
     stateIds = json['stateIds'] != null ? json['stateIds'].cast<num>() : [];
-    cityId = json['CityId'];
-    activityType = json['ActivityType'];
-    budget = json['Budget'];
-    attachmentPath = json['AttachmentPath'];
-    field1 = json['Field1'];
-    field2 = json['Field2'];
-    field3 = json['Field3'];
+    cityId = json['cityId'];
+    activityType = json['activityType'];
+    budget = json['budget'];
+    attachmentPath = json['attachmentPath'];
+    field1 = json['field1'];
+    field2 = json['field2'];
+    field3 = json['field3'];
   }
   List<num>? zoneIds;
   List<num>? stateIds;
@@ -317,21 +374,19 @@ class ActivityGetDetails {
   String? activityType;
   num? budget;
   String? attachmentPath;
-  dynamic field1;
+  String? field1;
   dynamic field2;
   dynamic field3;
-  ActivityGetDetails copyWith({
-    List<num>? zoneIds,
+  ActivityGetDetails copyWith({  List<num>? zoneIds,
     List<num>? stateIds,
     dynamic cityId,
     String? activityType,
     num? budget,
     String? attachmentPath,
-    dynamic field1,
+    String? field1,
     dynamic field2,
     dynamic field3,
-  }) => ActivityGetDetails(
-    zoneIds: zoneIds ?? this.zoneIds,
+  }) => ActivityGetDetails(  zoneIds: zoneIds ?? this.zoneIds,
     stateIds: stateIds ?? this.stateIds,
     cityId: cityId ?? this.cityId,
     activityType: activityType ?? this.activityType,
@@ -345,67 +400,252 @@ class ActivityGetDetails {
     final map = <String, dynamic>{};
     map['zoneIds'] = zoneIds;
     map['stateIds'] = stateIds;
-    map['CityId'] = cityId;
-    map['ActivityType'] = activityType;
-    map['Budget'] = budget;
-    map['AttachmentPath'] = attachmentPath;
-    map['Field1'] = field1;
-    map['Field2'] = field2;
-    map['Field3'] = field3;
+    map['cityId'] = cityId;
+    map['activityType'] = activityType;
+    map['budget'] = budget;
+    map['attachmentPath'] = attachmentPath;
+    map['field1'] = field1;
+    map['field2'] = field2;
+    map['field3'] = field3;
     return map;
   }
+
 }
 
 final myActivities = GetAllActivityResponseModel.fromJson({
-  "Result": 1,
-  "Remarks": "Activity fetched successfully",
-  "DataList": [
+  "result": 1,
+  "remarks": "Activity fetched successfully",
+  "dataList": [
     {
-      "ActivityId": 52,
-      "UserId": 1,
-      "ActivityDetails": {
-        "zoneIds": [1],
-        "stateIds": [1, 2, 3],
-        "CityId": null,
-        "ActivityType": "item",
-        "Budget": 1234.00,
-        "AttachmentPath": "Screenshot 2026-03-18 at 11.48.07 AM.png",
-        "Field1": null,
-        "Field2": null,
-        "Field3": null,
+      "activityId": 67,
+      "userId": 1,
+      "status": "Pending",
+      "activityDetails": {
+        "zoneIds": [
+          1,
+          2
+        ],
+        "stateIds": [
+          1,
+          4
+        ],
+        "cityId": 10,
+        "activityType": "item",
+        "budget": 5000.00,
+        "attachmentPath": "/uploads/test.pdf",
+        "field1": "Sample Note",
+        "field2": null,
+        "field3": null
       },
-      "SelectedZones": [
+      "selectedZones": [
         {
-          "ZoneId": 1,
-          "ZoneName": "South",
-          "States": [
-            {"StateId": 1, "StateName": "Kerala"},
-            {"StateId": 2, "StateName": "TamilNadu"},
-            {"StateId": 3, "StateName": "Karnataka"},
-          ],
+          "zoneId": 1,
+          "zoneName": "South",
+          "states": [
+            {
+              "stateId": 1,
+              "stateName": "Kerala"
+            }
+          ]
         },
-      ],
-      "ItemList": [
         {
-          "ItemId": 57,
-          "ItemCodeId": 1,
-          "ItemCode": "47847498",
-          "ItemDescription": " Exo Dishwash T-shirt South Hindi",
-          "Quantity": 100.00,
-          "Uom": "nos",
-          "Field1": "",
-          "depoIds": [2],
+          "zoneId": 2,
+          "zoneName": "North",
+          "states": [
+            {
+              "stateId": 4,
+              "stateName": "Telangana"
+            }
+          ]
+        }
+      ],
+      "itemList": [
+        {
+          "itemId": 83,
+          "itemCodeId": 2,
+          "itemCode": "17847498",
+          "itemDescription": "T-Shirt Printing",
+          "quantity": 100.00,
+          "uom": "PCS",
+          "field1": null,
+          "depoIds": [
+            1,
+            2
+          ],
+          "brands": [
+            1,
+            2
+          ],
+          "specificationText": null,
+          "specificationAttachments": null,
+          "artworkNeeded": true,
+          "multipleArtworkNeeded": null,
           "deposByState": [
             {
-              "StateId": 1,
-              "StateName": "Kerala",
+              "stateId": 1,
+              "stateName": "Kerala",
               "depos": [
-                {"DepoId": 2, "DepoName": "Angamaly"},
-              ],
-            },
-          ],
-        },
-      ],
+                {
+                  "depoId": 1,
+                  "depoName": "Kochi"
+                },
+                {
+                  "depoId": 2,
+                  "depoName": "Angamaly"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
-  ],
+    {
+      "activityId": 66,
+      "userId": 1,
+      "status": "Pending",
+      "activityDetails": {
+        "zoneIds": [
+          1,
+          2
+        ],
+        "stateIds": [
+          1,
+          4
+        ],
+        "cityId": 10,
+        "activityType": "item",
+        "budget": 5000.00,
+        "attachmentPath": "/uploads/test.pdf",
+        "field1": "Sample Note",
+        "field2": null,
+        "field3": null
+      },
+      "selectedZones": [
+        {
+          "zoneId": 1,
+          "zoneName": "South",
+          "states": [
+            {
+              "stateId": 1,
+              "stateName": "Kerala"
+            }
+          ]
+        },
+        {
+          "zoneId": 2,
+          "zoneName": "North",
+          "states": [
+            {
+              "stateId": 4,
+              "stateName": "Telangana"
+            }
+          ]
+        }
+      ],
+      "itemList": [
+        {
+          "itemId": 82,
+          "itemCodeId": 2,
+          "itemCode": "17847498",
+          "itemDescription": "T-Shirt Printing",
+          "quantity": 100.00,
+          "uom": "PCS",
+          "field1": null,
+          "depoIds": [
+            1,
+            2
+          ],
+          "brands": [
+            1,
+            2
+          ],
+          "specificationText": null,
+          "specificationAttachments": null,
+          "artworkNeeded": true,
+          "multipleArtworkNeeded": null,
+          "deposByState": [
+            {
+              "stateId": 1,
+              "stateName": "Kerala",
+              "depos": [
+                {
+                  "depoId": 1,
+                  "depoName": "Kochi"
+                },
+                {
+                  "depoId": 2,
+                  "depoName": "Angamaly"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activityId": 50,
+      "userId": 1,
+      "status": "Pending",
+      "activityDetails": {
+        "zoneIds": [
+          1,
+          2
+        ],
+        "stateIds": [
+          1,
+          4
+        ],
+        "cityId": 10,
+        "activityType": "service",
+        "budget": 350.00,
+        "attachmentPath": "/uploads/test.pdf",
+        "field1": "Sample Note",
+        "field2": null,
+        "field3": null
+      },
+      "selectedZones": [
+        {
+          "zoneId": 1,
+          "zoneName": "South",
+          "states": [
+            {
+              "stateId": 1,
+              "stateName": "Kerala"
+            }
+          ]
+        },
+        {
+          "zoneId": 2,
+          "zoneName": "North",
+          "states": [
+            {
+              "stateId": 4,
+              "stateName": "Telangana"
+            }
+          ]
+        }
+      ],
+      "itemList": [
+        {
+          "itemId": 82,
+          "itemCodeId": 0,
+          "itemCode": "",
+          "itemDescription": "T-Shirt Printing",
+          "quantity": 100.00,
+          "uom": "",
+          "field1": null,
+          "depoIds": [],
+          "brands": [
+            1,
+            2
+          ],
+          "specificationText": null,
+          "specificationAttachments": null,
+          "artworkNeeded": false,
+          "multipleArtworkNeeded": null,
+          "deposByState": []
+        }
+      ]
+    }
+  ]
 });

@@ -35,9 +35,17 @@ CreateActivityRequestModel copyWith({  num? activityId,
     }
     return map;
   }
-
+@override
+  String toString() {
+    // TODO: implement toString
+    return "CreateActivityRequestModel(activityId: $activityId, activityDetails: $activityDetails, itemList: $itemList)";
+  }
 }
-
+// "brands": [1,2],
+// "specificationText": "igvhabx a  ",
+// "specificationAttach": ["",""],
+// "artworkNeeded": true,
+// "multipleArtworkNeeded": true,
 class ItemList {
   ItemList({
       this.itemCodeId, 
@@ -45,7 +53,12 @@ class ItemList {
       this.quantity, 
       this.uom, 
       this.depoIds, 
-      this.field1,});
+      this.brands,
+      this.specificationText,
+      this.specificationAttachments,
+      this.artworkNeeded,
+      this.multipleArtworkNeeded,
+  });
 
   ItemList.fromJson(dynamic json) {
     itemCodeId = json['itemCodeId'];
@@ -53,26 +66,43 @@ class ItemList {
     quantity = json['quantity'];
     uom = json['uom'];
     depoIds = json['depoIds'] != null ? json['depoIds'].cast<num>() : [];
-    field1 = json['field1'];
+    brands = json['brands'];
+    specificationText = json['specificationText'];
+    specificationAttachments = json['specificationAttachments'];
+    artworkNeeded = json['artworkNeeded'];
+    multipleArtworkNeeded = json['multipleArtworkNeeded'];
   }
   num? itemCodeId;
   String? itemDescription;
   num? quantity;
   String? uom;
   List<num>? depoIds;
-  String? field1;
-ItemList copyWith({  num? itemCodeId,
+  List<num>? brands;
+  String? specificationText;
+  List<dynamic>? specificationAttachments;
+  bool? artworkNeeded;
+  bool? multipleArtworkNeeded;
+
+  ItemList copyWith({  num? itemCodeId,
   String? itemDescription,
   num? quantity,
   String? uom,
   List<num>? depoIds,
-  String? field1,
+    List<num>? brands,
+    String? specificationText,
+    List<String>? specificationAttachments,
+    bool? artworkNeeded,
+    bool? multipleArtworkNeeded,
 }) => ItemList(  itemCodeId: itemCodeId ?? this.itemCodeId,
   itemDescription: itemDescription ?? this.itemDescription,
   quantity: quantity ?? this.quantity,
   uom: uom ?? this.uom,
   depoIds: depoIds ?? this.depoIds,
-  field1: field1 ?? this.field1,
+    brands: brands ?? this.brands,
+    specificationText: specificationText ?? this.specificationText,
+    specificationAttachments: specificationAttachments ?? this.specificationAttachments,
+    artworkNeeded: artworkNeeded ?? this.artworkNeeded,
+    multipleArtworkNeeded: multipleArtworkNeeded ?? this.multipleArtworkNeeded,
 );
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
@@ -81,14 +111,18 @@ ItemList copyWith({  num? itemCodeId,
     map['quantity'] = quantity;
     map['uom'] = uom;
     map['depoIds'] = depoIds;
-    map['field1'] = field1;
+    map['brands'] = brands;
+    map['specificationText'] = specificationText;
+    map['specificationAttachments'] = specificationAttachments;
+    map['artworkNeeded'] = artworkNeeded;
+    map['multipleArtworkNeeded'] = multipleArtworkNeeded;
     return map;
   }
 
   @override
   String toString() {
     // TODO: implement toString
-    return "ItemList(itemCodeId: $itemCodeId, itemDescription: $itemDescription, quantity: $quantity, uom: $uom, depoIds: $depoIds, field1: $field1)";
+    return "ItemList(itemCodeId: $itemCodeId, itemDescription: $itemDescription, quantity: $quantity, uom: $uom, depoIds: $depoIds, brands: $brands, specificationText: $specificationText, specificationAttachments: ${specificationAttachments?.map((element)=>element.substring(0,10)).toList()}, artworkNeeded: $artworkNeeded, multipleArtworkNeeded: $multipleArtworkNeeded)";
   }
 
 }
@@ -118,14 +152,14 @@ class ActivityDetails {
   String? activityType;
   String? city;
   num? budget;
-  String? attachmentPath;
+  List<String>? attachmentPath;
 ActivityDetails copyWith({  num? activityId,
   List<num>? zoneIds,
   List<num>? stateIds,
   String? activityType,
   String? city,
   num? budget,
-  String? attachmentPath,
+  List<String>? attachmentPath,
 }) => ActivityDetails(  activityId: activityId ?? this.activityId,
   zoneIds: zoneIds ?? this.zoneIds,
   stateIds: stateIds ?? this.stateIds,
@@ -145,7 +179,11 @@ ActivityDetails copyWith({  num? activityId,
     map['attachmentPath'] = attachmentPath;
     return map;
   }
-
+@override
+  String toString() {
+    // TODO: implement toString
+    return "ActivityDetails(activityId: $activityId, zoneIds: $zoneIds, stateIds: $stateIds, activityType: $activityType, city: $city, budget: $budget, attachmentPath: ${attachmentPath?.map((element)=>element.substring(0,10)).toList()})";
+  }
 }
 
 final dummyCreateActivityRequest = CreateActivityRequestModel.fromJson({
@@ -155,7 +193,7 @@ final dummyCreateActivityRequest = CreateActivityRequestModel.fromJson({
     "activityType": "Item",
     "city": "Ernakulam",
     "budget": 5000.0,
-    "attachmentPath": "/uploads/activity_final.jpg"
+    "attachmentPath": ["/uploads/activity_final.jpg",""]
   },
   "itemList": [
     {
@@ -164,7 +202,11 @@ final dummyCreateActivityRequest = CreateActivityRequestModel.fromJson({
       "quantity": 100,
       "uom": "units",
       "depoIds": [2],
-      "field1": "Batch A"
+      "brands": [1,2],
+      "specificationText": "igvhabx a  ",
+      "specificationAttachments": ["",""],
+      "artworkNeeded": true,
+      "multipleArtworkNeeded": true,
     },
     {
       "itemCodeId": 1,
@@ -172,7 +214,11 @@ final dummyCreateActivityRequest = CreateActivityRequestModel.fromJson({
       "quantity": 100,
       "uom": "units",
       "depoIds": [2],
-      "field1": "Batch A"
+      "brands": [1,2],
+      "specificationText": "igvhabx a  ",
+      "specificationAttachments": ["",""],
+      "artworkNeeded": true,
+      "multipleArtworkNeeded": true,
     }
   ]
 });
